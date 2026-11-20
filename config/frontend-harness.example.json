@@ -1,0 +1,32 @@
+{
+  "$schema": "https://raw.githubusercontent.com/OWNER/frontend-harness/main/config/frontend-harness.schema.json",
+  "commands": {
+    "lint": "npm run lint",
+    "lintFix": "npm run lint:fix",
+    "typecheck": "npm run typecheck",
+    "build": "npm run build",
+    "test": "npm run test",
+    "testFile": "npm run test -- {path}"
+  },
+  "devServerUrl": "http://localhost:3000",
+  "paths": {
+    "tempDir": ".claude/temp",
+    "knownIssues": ".claude/docs/known-issues.md"
+  },
+  "hooks": {
+    "blockEnvEdit": true,
+    "noAiAttribution": false,
+    "lintFix": true,
+    "envFilePatterns": ["^\\.env(\\..+)?$"],
+    "envFileAllow": [".env.example"]
+  },
+  "review": {
+    "codeReviewEffort": "high",
+    "roleCheck": "minimum, maximum and an intermediate role"
+  },
+  "design": {
+    "tokenSources": ["src/styles/_variables.scss", "tailwind theme (@theme)"],
+    "componentLibrary": "",
+    "iconSet": ""
+  }
+}

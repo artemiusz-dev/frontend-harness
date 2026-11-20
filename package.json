@@ -1,0 +1,10 @@
+{
+  "name": "frontend-harness",
+  "version": "0.1.0",
+  "private": true,
+  "description": "Claude Code plugin: review gate, PR review, Figma agents and safety hooks for frontend projects.",
+  "license": "MIT",
+  "scripts": {
+    "test": "node scripts/run-tests.cjs"
+  }
+}

@@ -1,0 +1,60 @@
+{
+  "$schema": "http://json-schema.org/draft-07/schema#",
+  "title": "frontend-harness project config",
+  "description": "Optional. Save as .claude/frontend-harness.json (shared) or .claude/frontend-harness.local.json (personal, gitignore it). Every key is optional; later layers override earlier ones: defaults, package.json detection, shared file, local file, FRONTEND_HARNESS_* env vars.",
+  "type": "object",
+  "additionalProperties": false,
+  "properties": {
+    "$schema": { "type": "string" },
+    "commands": {
+      "type": "object",
+      "description": "Shell commands the review gate runs. Omitted ones are detected from package.json scripts. Use check-only commands for lint (never one that rewrites files).",
+      "additionalProperties": false,
+      "properties": {
+        "lint": { "type": "string" },
+        "lintFix": { "type": "string" },
+        "typecheck": { "type": "string" },
+        "build": { "type": "string" },
+        "test": { "type": "string" },
+        "testFile": { "type": "string", "description": "Run one test file; {path} is replaced with the file path." }
+      }
+    },
+    "devServerUrl": { "type": "string", "description": "Where the dev server answers; used for browser checks and design QA." },
+    "paths": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "tempDir": { "type": "string", "description": "Scratch directory for working files (gitignore it)." },
+        "knownIssues": { "type": "string", "description": "Findings queue file. Review steps that reconcile it are skipped if the file does not exist." }
+      }
+    },
+    "hooks": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "blockEnvEdit": { "type": "boolean", "description": "Deny Edit/Write on real .env files. Default true." },
+        "noAiAttribution": { "type": "boolean", "description": "Deny commits and PR text that carry an AI trailer or footer. Default false." },
+        "lintFix": { "type": "boolean", "description": "Run eslint/stylelint --fix after edits. Default true." },
+        "envFilePatterns": { "type": "array", "items": { "type": "string" }, "description": "Regular expressions matched against the lowercase file name." },
+        "envFileAllow": { "type": "array", "items": { "type": "string" }, "description": "File names never blocked, e.g. .env.example." }
+      }
+    },
+    "review": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "codeReviewEffort": { "enum": ["low", "medium", "high", "xhigh"], "description": "Effort passed to the built-in /code-review by the dod skill." },
+        "roleCheck": { "type": "string", "description": "What dod checks in the browser when a change touches permissions." }
+      }
+    },
+    "design": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "tokenSources": { "type": "array", "items": { "type": "string" }, "description": "Where design tokens live, in lookup order." },
+        "componentLibrary": { "type": "string" },
+        "iconSet": { "type": "string" }
+      }
+    }
+  }
+}

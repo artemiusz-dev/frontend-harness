@@ -1,0 +1,119 @@
+// Shared config loader for the frontend-harness hooks.
+//
+// Precedence, lowest to highest:
+//   built-in defaults
+//   -> commands detected from the project's package.json scripts
+//   -> <project>/.claude/frontend-harness.json        (committed, shared by the team)
+//   -> <project>/.claude/frontend-harness.local.json  (gitignored, personal)
+//   -> FRONTEND_HARNESS_* environment variables
+//
+// Objects merge key by key; arrays and scalars are replaced. A file that is missing or is not valid
+// JSON is skipped, and the problem is reported in `warnings` rather than thrown: a hook that crashes
+// on a config typo would block every edit.
+const fs = require('node:fs');
+const path = require('node:path');
+
+const DEFAULTS = {
+  commands: {},
+  devServerUrl: '',
+  paths: {
+    tempDir: '.claude/temp',
+    knownIssues: '.claude/docs/known-issues.md',
+  },
+  hooks: {
+    blockEnvEdit: true,
+    noAiAttribution: false,
+    lintFix: true,
+    envFilePatterns: ['^\\.env(\\..+)?$'],
+    envFileAllow: ['.env.example'],
+  },
+  review: {
+    codeReviewEffort: 'high',
+    roleCheck: 'minimum, maximum and an intermediate role',
+  },
+  design: { tokenSources: [], componentLibrary: '', iconSet: '' },
+};
+
+const isObject = (v) => v !== null && typeof v === 'object' && !Array.isArray(v);
+
+function merge(base, extra) {
+  if (!isObject(base) || !isObject(extra)) return extra === undefined ? base : extra;
+  const out = { ...base };
+  for (const [key, value] of Object.entries(extra)) {
+    out[key] = isObject(value) && isObject(base[key]) ? merge(base[key], value) : value;
+  }
+  return out;
+}
+
+function readJson(file, warnings) {
+  let text;
+  try {
+    text = fs.readFileSync(file, 'utf8');
+  } catch {
+    return null;
+  }
+  try {
+    const parsed = JSON.parse(text);
+    if (isObject(parsed)) return parsed;
+    warnings.push(`${file}: expected a JSON object, ignored.`);
+  } catch (error) {
+    warnings.push(`${file}: not valid JSON (${error.message}), ignored.`);
+  }
+  return null;
+}
+
+/** Fills `commands` from package.json scripts, only for names the project actually defines. */
+function detectCommands(projectDir) {
+  const pkg = readJson(path.join(projectDir, 'package.json'), []);
+  const scripts = (pkg && pkg.scripts) || {};
+  const run = (name) => (scripts[name] ? `npm run ${name}` : undefined);
+  const first = (...names) => names.map(run).find(Boolean);
+  const commands = {
+    lint: first('lint'),
+    lintFix: first('lint:fix'),
+    typecheck: first('typecheck', 'type-check', 'tsc'),
+    build: first('build'),
+    test: first('test'),
+  };
+  if (commands.test) commands.testFile = `${commands.test} -- {path}`;
+  return Object.fromEntries(Object.entries(commands).filter(([, v]) => v));
+}
+
+const truthy = (v) => /^(1|true|yes|on)$/i.test(String(v).trim());
+const falsy = (v) => /^(0|false|no|off)$/i.test(String(v).trim());
+
+function fromEnv(env) {
+  const out = {};
+  const flag = (name, assign) => {
+    const raw = env[name];
+    if (raw === undefined || raw === '') return;
+    if (truthy(raw)) assign(true);
+    else if (falsy(raw)) assign(false);
+  };
+  const hooks = {};
+  flag('FRONTEND_HARNESS_BLOCK_ENV_EDIT', (v) => (hooks.blockEnvEdit = v));
+  flag('FRONTEND_HARNESS_NO_AI_ATTRIBUTION', (v) => (hooks.noAiAttribution = v));
+  flag('FRONTEND_HARNESS_LINT_FIX', (v) => (hooks.lintFix = v));
+  if (Object.keys(hooks).length) out.hooks = hooks;
+  if (env.FRONTEND_HARNESS_DEV_SERVER_URL) out.devServerUrl = env.FRONTEND_HARNESS_DEV_SERVER_URL;
+  if (env.FRONTEND_HARNESS_TEMP_DIR) out.paths = { tempDir: env.FRONTEND_HARNESS_TEMP_DIR };
+  return out;
+}
+
+function projectDirOf(env = process.env, cwd = process.cwd()) {
+  return path.resolve(env.CLAUDE_PROJECT_DIR || cwd);
+}
+
+function loadConfig(projectDir = projectDirOf(), env = process.env) {
+  const warnings = [];
+  const dir = path.join(projectDir, '.claude');
+  let config = merge(DEFAULTS, { commands: detectCommands(projectDir) });
+  for (const name of ['frontend-harness.json', 'frontend-harness.local.json']) {
+    const layer = readJson(path.join(dir, name), warnings);
+    if (layer) config = merge(config, layer);
+  }
+  config = merge(config, fromEnv(env));
+  return { config, warnings };
+}
+
+module.exports = { DEFAULTS, loadConfig, detectCommands, merge, projectDirOf };
