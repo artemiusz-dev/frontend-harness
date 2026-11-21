@@ -50,6 +50,8 @@ its summary — surface that to the user before spending a review on it.
    and edge cases, this project's conventions per its `CLAUDE.md` and docs (if it has them), test
    coverage of the new code, and trust boundaries (auth, API clients, anything crossing one). Then merge their
    findings and drop duplicates before drafting.
+   Pass `model: "sonnet"` for the conventions and test-coverage lenses; keep correctness and trust
+   boundaries on the session model.
 
    Leave out anything ESLint, stylelint or `tsc` would catch — CI runs those, and repeating them
    spends the author's attention on noise. Leave out problems the diff didn't introduce; an

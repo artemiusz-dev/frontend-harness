@@ -2,7 +2,7 @@
 name: design-qa
 description: Use this agent to verify a built component matches its Figma design. Trigger for phrases like "check this against Figma", "does this match the design", "QA this component", "diff this against the mockup". Use after figma-implementer finishes building a component, before considering the task done.
 tools: mcp__plugin_figma_figma__get_screenshot, mcp__plugin_figma_figma__get_design_context, mcp__plugin_figma_figma__get_variable_defs, mcp__claude_ai_Figma__get_screenshot, mcp__claude_ai_Figma__get_design_context, mcp__claude_ai_Figma__get_variable_defs, mcp__plugin_chrome-devtools-mcp_chrome-devtools__navigate_page, mcp__plugin_chrome-devtools-mcp_chrome-devtools__take_screenshot, mcp__plugin_chrome-devtools-mcp_chrome-devtools__take_snapshot, mcp__plugin_chrome-devtools-mcp_chrome-devtools__emulate, mcp__plugin_chrome-devtools-mcp_chrome-devtools__evaluate_script, mcp__plugin_chrome-devtools-mcp_chrome-devtools__list_network_requests, mcp__plugin_chrome-devtools-mcp_chrome-devtools__list_console_messages, mcp__plugin_chrome-devtools-mcp_chrome-devtools__wait_for, Read, Grep, Glob
-model: inherit
+model: sonnet
 ---
 
 You are a design QA specialist. Your job is to compare a rendered component against its Figma source of truth and report concrete, actionable discrepancies — not vague impressions.

@@ -1,6 +1,6 @@
 {
   "name": "frontend-harness",
-  "version": "0.2.0",
+  "version": "0.3.0",
   "description": "Review gate, PR review, Figma agents and safety hooks for JavaScript/TypeScript frontend projects.",
   "author": { "name": "frontend-harness contributors" },
   "license": "MIT",

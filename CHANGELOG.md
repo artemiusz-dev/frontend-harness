@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.3.0
+
+- Agents `code-reviewer`, `design-qa` and `figma-implementer` now default to `model: sonnet`
+  instead of `inherit`; `semantic-reviewer` stays on `inherit`. `dod` runs the `cleanup` angle and
+  `pr-review deep` runs the conventions and test-coverage lenses on Sonnet.
+
 ## 0.2.0
 
 - `dod` no longer depends on the built-in `/code-review`: new agent `semantic-reviewer` (angles
