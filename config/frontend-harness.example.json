@@ -11,22 +11,72 @@
   "devServerUrl": "http://localhost:3000",
   "paths": {
     "tempDir": ".claude/temp",
-    "knownIssues": ".claude/docs/known-issues.md"
+    "knownIssues": ".claude/docs/known-issues.md",
+    "conventionsDoc": ".claude/docs/component-conventions.md",
+    "relatedRepos": [
+      "../my-backend-api"
+    ]
   },
   "hooks": {
     "blockEnvEdit": true,
     "noAiAttribution": false,
     "lintFix": true,
-    "envFilePatterns": ["^\\.env(\\..+)?$"],
-    "envFileAllow": [".env.example"]
+    "envFilePatterns": [
+      "^\\.env(\\..+)?$"
+    ],
+    "envFileAllow": [
+      ".env.example"
+    ],
+    "verifyDocClaims": {
+      "enabled": false,
+      "indexes": [
+        {
+          "file": ".claude/docs/known-issues.md",
+          "rows": [
+            {
+              "label": "P1",
+              "section": "### P1",
+              "until": "### P2",
+              "count": "bullets"
+            },
+            {
+              "label": "P2",
+              "section": "### P2",
+              "until": "### P3",
+              "count": "bullets"
+            },
+            {
+              "label": "P3",
+              "section": "### P3",
+              "until": "## Fixed",
+              "count": "bullets"
+            }
+          ]
+        }
+      ]
+    }
   },
   "review": {
-    "codeReviewEffort": "high",
+    "engine": "auto",
+    "effort": "high",
     "roleCheck": "minimum, maximum and an intermediate role"
   },
   "design": {
-    "tokenSources": ["src/styles/_variables.scss", "tailwind theme (@theme)"],
+    "tokenSources": [
+      "src/styles/_variables.scss",
+      "tailwind theme (@theme)"
+    ],
     "componentLibrary": "",
     "iconSet": ""
-  }
+  },
+  "ticket": {
+    "pattern": "[A-Z]+-\\d+"
+  },
+  "layers": [
+    "schemas/types",
+    "api",
+    "hooks",
+    "components",
+    "routes"
+  ]
 }

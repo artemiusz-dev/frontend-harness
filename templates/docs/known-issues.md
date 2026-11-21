@@ -7,9 +7,25 @@ here is how you move on without widening scope — and how a reviewer knows it w
 <!-- This is a single-file template. When it grows, split entries into per-area files under
 `.claude/docs/known-issues/` and keep this file as the index. -->
 
+## At a glance
+
+<!-- Optional. If you keep these figures, the `verify-doc-claims` hook can recount them on every
+edit: set `hooks.verifyDocClaims` in `.claude/frontend-harness.json` (see
+`config/frontend-harness.example.json`). Delete this table if you don't want the counts. -->
+
+| Where                          | Open |
+| ------------------------------ | ---- |
+| **P1 — blocks users**          | 0    |
+| **P2 — worth scheduling**      | 1    |
+| **P3 — opportunistic**         | 0    |
+
 ## Open
 
 <!-- Newest first within each priority. Delete the example entries. -->
+
+### P1 — blocks users or corrupts data
+
+_None._
 
 ### P1 — blocks users or corrupts data
 

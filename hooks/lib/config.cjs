@@ -19,6 +19,8 @@ const DEFAULTS = {
   paths: {
     tempDir: '.claude/temp',
     knownIssues: '.claude/docs/known-issues.md',
+    conventionsDoc: '.claude/docs/component-conventions.md',
+    relatedRepos: [],
   },
   hooks: {
     blockEnvEdit: true,
@@ -26,12 +28,16 @@ const DEFAULTS = {
     lintFix: true,
     envFilePatterns: ['^\\.env(\\..+)?$'],
     envFileAllow: ['.env.example'],
+    verifyDocClaims: { enabled: false, indexes: [] },
   },
   review: {
-    codeReviewEffort: 'high',
+    engine: 'auto',
+    effort: 'high',
     roleCheck: 'minimum, maximum and an intermediate role',
   },
   design: { tokenSources: [], componentLibrary: '', iconSet: '' },
+  ticket: { pattern: '[A-Z]+-\\d+' },
+  layers: [],
 };
 
 const isObject = (v) => v !== null && typeof v === 'object' && !Array.isArray(v);
@@ -94,6 +100,7 @@ function fromEnv(env) {
   flag('FRONTEND_HARNESS_BLOCK_ENV_EDIT', (v) => (hooks.blockEnvEdit = v));
   flag('FRONTEND_HARNESS_NO_AI_ATTRIBUTION', (v) => (hooks.noAiAttribution = v));
   flag('FRONTEND_HARNESS_LINT_FIX', (v) => (hooks.lintFix = v));
+  flag('FRONTEND_HARNESS_VERIFY_DOC_CLAIMS', (v) => (hooks.verifyDocClaims = { enabled: v }));
   if (Object.keys(hooks).length) out.hooks = hooks;
   if (env.FRONTEND_HARNESS_DEV_SERVER_URL) out.devServerUrl = env.FRONTEND_HARNESS_DEV_SERVER_URL;
   if (env.FRONTEND_HARNESS_TEMP_DIR) out.paths = { tempDir: env.FRONTEND_HARNESS_TEMP_DIR };

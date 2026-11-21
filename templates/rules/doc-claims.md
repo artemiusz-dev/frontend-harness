@@ -15,4 +15,4 @@ Review tends to pass the code and fail the prose written about it, so a sentence
 - **Read the call path to a constant before naming it.** Similar names aren't interchangeable: two refresh-interval constants can both set a polling cadence, several times apart, in different situations.
 - **The UI is not verification.** A disabled control proves what was drawn, not what the field holds. Assert what a test or the library source shows.
 - **Check citations yourself.** Before writing "pinned by `X.test.ts`", grep for that test.
-- **Check counts.** A figure in a doc ("12 open entries") is a claim: recount it from the source when you touch the doc.
+- **Check counts.** A figure in a doc ("12 open entries") is a claim: recount it from the source when you touch the doc. With `hooks.verifyDocClaims` enabled, the `verify-doc-claims` hook recounts the configured tables after each edit and says which figure is stale; it checks counts only, so citations and prose are still yours to verify.
