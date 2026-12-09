@@ -98,6 +98,23 @@ for (const cfg of ['.eslintrc.json', '.eslintrc.cjs', '.eslintrc']) {
   expect('silent when the linter is not installed', r.status === 0 && r.out === '', r);
 }
 {
+  // A linter reachable only through NODE_PATH (a global install) is not the project's own.
+  const global = makeProject({ linters: ['eslint'] });
+  const dir = makeProject({ files: ['eslint.config.js'] });
+  const r = run(dir, 'src/a.ts', { NODE_PATH: path.join(global, 'node_modules') });
+  expect('silent when eslint is only reachable via NODE_PATH', r.status === 0 && r.out === '' && !r.ran('eslint'), r);
+}
+{
+  // Workspace install: the linter is hoisted to the monorepo root, the edited file is in a package.
+  const dir = makeProject({ files: ['eslint.config.js'], linters: ['eslint'] });
+  const pkgDir = path.join(dir, 'packages', 'app');
+  fs.mkdirSync(path.join(pkgDir, 'src'), { recursive: true });
+  fs.writeFileSync(path.join(pkgDir, 'package.json'), '{"name":"app"}');
+  fs.writeFileSync(path.join(pkgDir, 'eslint.config.js'), '{}');
+  const r = run(dir, 'packages/app/src/a.ts');
+  expect('finds a linter hoisted to a parent node_modules', fs.existsSync(path.join(pkgDir, 'ran-eslint.txt')), r);
+}
+{
   const dir = makeProject({ files: ['eslint.config.js'], linters: ['eslint'] });
   expect('ignores file types it does not lint', !run(dir, 'README.md').ran('eslint') && !run(dir, 'src/a.json').ran('eslint'));
 }

@@ -46,12 +46,23 @@ function hasLinterConfig(root, linter) {
   }
 }
 
+// Finds <dir>/node_modules/<pkg> walking up from the package root, the way Node resolves a
+// project dependency (hoisted workspace installs included), but without NODE_PATH or the global
+// folders that require.resolve also consults: a globally installed linter is not the project's.
 function resolveBin(pkg, root) {
-  const pkgJsonPath = require.resolve(`${pkg}/package.json`, { paths: [root] });
-  const pkgJson = JSON.parse(fs.readFileSync(pkgJsonPath, 'utf8'));
-  const binRelative =
-    typeof pkgJson.bin === 'string' ? pkgJson.bin : pkgJson.bin[pkg];
-  return path.join(path.dirname(pkgJsonPath), binRelative);
+  let dir = root;
+  for (;;) {
+    const pkgJsonPath = path.join(dir, 'node_modules', pkg, 'package.json');
+    if (fs.existsSync(pkgJsonPath)) {
+      const pkgJson = JSON.parse(fs.readFileSync(pkgJsonPath, 'utf8'));
+      const binRelative =
+        typeof pkgJson.bin === 'string' ? pkgJson.bin : pkgJson.bin[pkg];
+      return path.join(path.dirname(pkgJsonPath), binRelative);
+    }
+    const parent = path.dirname(dir);
+    if (parent === dir) throw new Error(`${pkg} is not installed`);
+    dir = parent;
+  }
 }
 
 function report(additionalContext) {
