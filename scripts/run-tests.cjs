@@ -1,4 +1,4 @@
-// Runs every *.test.cjs under hooks/ as its own process and fails if any of them does.
+// Runs every *.test.cjs under hooks/ and scripts/ as its own process and fails if any of them does.
 const { spawnSync } = require('node:child_process');
 const fs = require('node:fs');
 const path = require('node:path');
@@ -13,7 +13,8 @@ function collect(dir) {
 
 const root = path.resolve(__dirname, '..');
 let failed = 0;
-for (const file of collect(path.join(root, 'hooks')).sort()) {
+const files = ['hooks', 'scripts'].flatMap((dir) => collect(path.join(root, dir))).sort();
+for (const file of files) {
   console.log(`\n# ${path.relative(root, file)}`);
   const result = spawnSync(process.execPath, [file], { stdio: 'inherit' });
   if (result.status !== 0) failed++;
