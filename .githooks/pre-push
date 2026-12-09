@@ -1,0 +1,15 @@
+#!/usr/bin/env bash
+# Runs the tests before anything leaves the machine. Pushing main also requires a tag for the
+# plugin.json version and for every earlier version in CHANGELOG.md (scripts/release.cjs creates them).
+set -euo pipefail
+cd "$(git rev-parse --show-toplevel)"
+
+pushing_main=0
+while read -r _local_ref _local_sha remote_ref _remote_sha; do
+  [ "$remote_ref" = "refs/heads/main" ] && pushing_main=1
+done
+if [ "$pushing_main" = "1" ]; then
+  node scripts/release.cjs --check-tag >&2 || { echo "pre-push: main cannot be pushed without the release tags" >&2; exit 1; }
+fi
+
+node scripts/run-tests.cjs >&2 || { echo "pre-push: tests failed" >&2; exit 1; }
