@@ -50,7 +50,7 @@
         "noAiAttribution": { "type": "boolean", "description": "Deny commits and PR text that carry an AI trailer or footer. Default false." },
         "lintFix": { "type": "boolean", "description": "Run eslint/stylelint --fix after edits. Default true." },
         "envFilePatterns": { "type": "array", "items": { "type": "string" }, "description": "Regular expressions matched against the lowercase file name." },
-        "envFileAllow": { "type": "array", "items": { "type": "string" }, "description": "File names never blocked, e.g. .env.example." },
+        "envFileAllow": { "type": "array", "items": { "type": "string" }, "description": "File names never blocked. Default: .env.example, .env.sample, .env.template." },
         "verifyDocClaims": {
           "type": "object",
           "additionalProperties": false,

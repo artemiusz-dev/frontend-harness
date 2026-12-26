@@ -115,6 +115,28 @@ for (const cfg of ['.eslintrc.json', '.eslintrc.cjs', '.eslintrc']) {
   expect('finds a linter hoisted to a parent node_modules', fs.existsSync(path.join(pkgDir, 'ran-eslint.txt')), r);
 }
 {
+  // One config at the monorepo root, none in the package.
+  const monorepo = (configs) => {
+    const dir = makeProject({ files: configs, linters: ['eslint', 'stylelint'] });
+    const app = path.join(dir, 'packages', 'app');
+    fs.mkdirSync(path.join(app, 'src'), { recursive: true });
+    fs.writeFileSync(path.join(app, 'package.json'), '{"name":"app"}');
+    return { dir, app };
+  };
+  const a = monorepo(['eslint.config.js', '.stylelintrc.json']);
+  expect('uses the root eslint config for a workspace package, from the root', run(a.dir, 'packages/app/src/a.ts').ran('eslint'));
+  expect('and the root stylelint config', run(a.dir, 'packages/app/src/a.scss').ran('stylelint'));
+
+  const b = monorepo(['eslint.config.js']);
+  const target = path.join(b.app, 'src', 'a.ts');
+  run(b.app, target);
+  const ranAtRoot = () => fs.existsSync(path.join(b.dir, 'ran-eslint.txt'));
+  expect('outside git, ignores a config above the project', !ranAtRoot());
+  fs.mkdirSync(path.join(b.dir, '.git'));
+  run(b.app, target);
+  expect('session started in a package still finds the repository root config', ranAtRoot());
+}
+{
   const dir = makeProject({ files: ['eslint.config.js'], linters: ['eslint'] });
   expect('ignores file types it does not lint', !run(dir, 'README.md').ran('eslint') && !run(dir, 'src/a.json').ran('eslint'));
 }
