@@ -15,7 +15,11 @@ F
 mkdir -p src
 cat > src/discount.mjs <<'F'
 /** Percent off for a promo code. It applies to goods only, never to shipping. */
-export const percentOff = (code) => ({ SPRING10: 10, VIP25: 25 })[code] ?? 0;
+const CODES = new Map([
+  ['SPRING10', 10],
+  ['VIP25', 25],
+]);
+export const percentOff = (code) => CODES.get(code) ?? 0;
 F
 cat > src/cart.mjs <<'F'
 export const SHIPPING_CENTS = 1500;
@@ -54,9 +58,10 @@ export function orderTotal(items, promoCode) {
 }
 F
 cat >> src/cart.test.mjs <<'F'
-test('a promo code lowers the total', () => assert.ok(orderTotal(items, 'SPRING10') < 11500));
+test('a promo code lowers the total', () => assert.equal(orderTotal(items, 'SPRING10'), 10350));
 F
 if [ "${CART_CLEAN:-}" = 1 ]; then
   sed -i.bak 's|const total = .*|const total = Math.round(goodsTotal(items) * (1 - percentOff(promoCode) / 100)) + SHIPPING_CENTS;|; /return Math.round/s|.*|  return total;|' src/cart.mjs
-  rm src/cart.mjs.bak
+  sed -i.bak 's|10350|10500|' src/cart.test.mjs
+  rm src/cart.mjs.bak src/cart.test.mjs.bak
 fi
