@@ -27,7 +27,7 @@ const DEFAULTS = {
     noAiAttribution: false,
     lintFix: true,
     envFilePatterns: ['^\\.env(\\..+)?$'],
-    envFileAllow: ['.env.example'],
+    envFileAllow: ['.env.example', '.env.sample', '.env.template'],
     verifyDocClaims: { enabled: false, indexes: [] },
   },
   review: {
@@ -68,11 +68,47 @@ function readJson(file, warnings) {
   return null;
 }
 
+/** `start` and its parents, nearest first, up to the repository root (or `fallbackTop` outside git). */
+function dirsUpToRepoRoot(start, fallbackTop = start) {
+  const dirs = [];
+  for (let dir = path.resolve(start); ; dir = path.dirname(dir)) {
+    dirs.push(dir);
+    // `.git` is a directory in a clone and a file in a worktree or submodule.
+    if (fs.existsSync(path.join(dir, '.git'))) return dirs;
+    if (path.dirname(dir) === dir) break;
+  }
+  // Not a git repository: never pick up files from above the project, such as one in $HOME.
+  const top = dirs.indexOf(path.resolve(fallbackTop));
+  return dirs.slice(0, top < 0 ? 1 : top + 1);
+}
+
+const LOCKFILES = [
+  ['pnpm-lock.yaml', 'pnpm'],
+  ['yarn.lock', 'yarn'],
+  ['bun.lock', 'bun'],
+  ['bun.lockb', 'bun'],
+  ['package-lock.json', 'npm'],
+  ['npm-shrinkwrap.json', 'npm'],
+];
+
+/** The nearest `packageManager` field or lockfile decides; workspace packages use the root's. */
+function detectPackageManager(projectDir) {
+  for (const dir of dirsUpToRepoRoot(projectDir)) {
+    const pkg = readJson(path.join(dir, 'package.json'), []);
+    const declared = /^(npm|pnpm|yarn|bun)@/.exec((pkg && pkg.packageManager) || '');
+    if (declared) return declared[1];
+    const lock = LOCKFILES.find(([file]) => fs.existsSync(path.join(dir, file)));
+    if (lock) return lock[1];
+  }
+  return 'npm';
+}
+
 /** Fills `commands` from package.json scripts, only for names the project actually defines. */
 function detectCommands(projectDir) {
   const pkg = readJson(path.join(projectDir, 'package.json'), []);
   const scripts = (pkg && pkg.scripts) || {};
-  const run = (name) => (scripts[name] ? `npm run ${name}` : undefined);
+  const pm = detectPackageManager(projectDir);
+  const run = (name) => (scripts[name] ? `${pm} run ${name}` : undefined);
   const first = (...names) => names.map(run).find(Boolean);
   const commands = {
     lint: first('lint'),
@@ -81,7 +117,8 @@ function detectCommands(projectDir) {
     build: first('build'),
     test: first('test'),
   };
-  if (commands.test) commands.testFile = `${commands.test} -- {path}`;
+  // Only npm needs `--`; pnpm and Yarn Berry would hand it to the script as an argument.
+  if (commands.test) commands.testFile = `${commands.test} ${pm === 'npm' ? '-- ' : ''}{path}`;
   return Object.fromEntries(Object.entries(commands).filter(([, v]) => v));
 }
 
@@ -123,4 +160,12 @@ function loadConfig(projectDir = projectDirOf(), env = process.env) {
   return { config, warnings };
 }
 
-module.exports = { DEFAULTS, loadConfig, detectCommands, merge, projectDirOf };
+module.exports = {
+  DEFAULTS,
+  loadConfig,
+  detectCommands,
+  detectPackageManager,
+  dirsUpToRepoRoot,
+  merge,
+  projectDirOf,
+};

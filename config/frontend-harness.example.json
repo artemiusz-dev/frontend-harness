@@ -25,7 +25,9 @@
       "^\\.env(\\..+)?$"
     ],
     "envFileAllow": [
-      ".env.example"
+      ".env.example",
+      ".env.sample",
+      ".env.template"
     ],
     "verifyDocClaims": {
       "enabled": false,

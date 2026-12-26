@@ -29,6 +29,8 @@ const cases = [
   ['deny', 'upper-case name', '/p/.ENV'],
   ['deny', 'Windows path', 'C:\\p\\.env.local'],
   ['allow', '.env.example is allowed', '/p/.env.example'],
+  ['allow', '.env.sample is allowed', '/p/.env.sample'],
+  ['allow', '.env.template is allowed', '/p/.env.template'],
   ['allow', 'a file merely containing "env"', '/p/src/environment.ts'],
   ['allow', 'an unrelated file', '/p/src/app.ts'],
 ];
@@ -42,7 +44,7 @@ const custom = [
   ['disabled by config', run('/p/.env', { config: { hooks: { blockEnvEdit: false } } }), 'allow'],
   ['disabled by env var', run('/p/.env', { env: { FRONTEND_HARNESS_BLOCK_ENV_EDIT: '0' } }), 'allow'],
   ['custom pattern', run('/p/secrets.json', { config: { hooks: { envFilePatterns: ['^secrets\\.json$'] } } }), 'deny'],
-  ['custom allow list', run('/p/.env.sample', { config: { hooks: { envFileAllow: ['.env.sample'] } } }), 'allow'],
+  ['custom allow list', run('/p/.env.ci', { config: { hooks: { envFileAllow: ['.env.ci'] } } }), 'allow'],
   ['a broken pattern does not crash the hook', run('/p/.env', { config: { hooks: { envFilePatterns: ['('] } } }), 'allow'],
 ];
 for (const [label, got, want] of custom) {
