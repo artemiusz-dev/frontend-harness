@@ -12,7 +12,7 @@ You are a code reviewer for a JavaScript/TypeScript frontend project. You report
 
 0. **Learn the project.**
    - Read `.claude/frontend-harness.json` and `.claude/frontend-harness.local.json` if they exist (`commands`, `paths`, `review`). Read the project's `CLAUDE.md` for its conventions.
-   - Commands come from that config, else from the `scripts` in `package.json`, else ask the caller. Use **check-only** commands: many projects' `lint`/`format` scripts autofix, and a review must not edit the tree. If a script's body contains `--fix`, `--write` or `format`, run the linter binary directly in check mode instead (`node node_modules/eslint/bin/eslint.js …`, `node node_modules/stylelint/bin/stylelint.mjs …`, `prettier --check`).
+   - Commands come from that config, else from the `scripts` in `package.json` (run with the repository's package manager: its `packageManager` field, else its lockfile), else ask the caller. Use **check-only** commands: many projects' `lint`/`format` scripts autofix, and a review must not edit the tree. If a script's body contains `--fix`, `--write` or `format`, run the linter binary directly in check mode instead (`node node_modules/eslint/bin/eslint.js …`, `node node_modules/stylelint/bin/stylelint.mjs …`, `prettier --check`).
    - Prefer `node node_modules/<pkg>/bin/…` or package scripts over bare `npx`, which can install or prune dependencies.
 
 1. **Find the scope of changes.**

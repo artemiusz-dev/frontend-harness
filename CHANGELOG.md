@@ -2,6 +2,12 @@
 
 ## 0.3.2 - 2026-12-26
 
+- `dod` reads the built-in `/code-review` severities: Important blocks, Nit and Pre-existing do not.
+  Before, a finding without a CONFIRMED label counted as blocking. The labels of `semantic-reviewer`
+  work as before.
+- `dod` and `code-reviewer` run `package.json` scripts with the repository's package manager.
+- `pr-review` scripts take `paths.tempDir` from `frontend-harness.local.json` before the shared file.
+- The example config's `$schema` points at this repository.
 - `lint-fix` finds a linter config above the package, up to the repository root, and runs the linter
   from the config's directory. Before, packages of a monorepo with one root config were skipped.
 - Commands detected from `package.json` use the repository's package manager (`packageManager`, else

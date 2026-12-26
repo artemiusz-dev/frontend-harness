@@ -9,7 +9,7 @@ Reports only; it fixes nothing itself, pushes nothing and opens no PR.
 
 ## Setup
 
-Read `.claude/frontend-harness.json` and `.claude/frontend-harness.local.json` if they exist, and the project's `CLAUDE.md`. They give the commands to run (`commands.lint`, `typecheck`, `build`, `test`), the dev server URL, the findings-queue path (`paths.knownIssues`), `review.engine` (`auto`, `builtin` or `agent`; default `auto`), `review.effort` (`low`, `medium`, `high`; default `high`; the older name `review.codeReviewEffort` is read as a fallback) and `review.roleCheck`. Anything not configured comes from the `scripts` in `package.json`; if a command can't be found, ask rather than skipping it.
+Read `.claude/frontend-harness.json` and `.claude/frontend-harness.local.json` if they exist, and the project's `CLAUDE.md`. They give the commands to run (`commands.lint`, `typecheck`, `build`, `test`), the dev server URL, the findings-queue path (`paths.knownIssues`), `review.engine` (`auto`, `builtin` or `agent`; default `auto`), `review.effort` (`low`, `medium`, `high`; default `high`; the older name `review.codeReviewEffort` is read as a fallback) and `review.roleCheck`. Anything not configured comes from the `scripts` in `package.json`, run with the repository's own package manager (its `packageManager` field, else its lockfile); if a command can't be found, ask rather than skipping it.
 
 ## Scope
 
@@ -28,14 +28,21 @@ Once the branch carries commits, or a push or PR creation was requested (includi
    - `agent` — the plugin's own `frontend-harness:semantic-reviewer`.
    - `auto` (default) — the built-in `/code-review` when it is available, otherwise `frontend-harness:semantic-reviewer`. The step never silently disappears: the verdict names the engine that ran.
 
-   **Built-in `/code-review`:** invoke it via the `Skill` tool by the bare name `code-review` at the effort from config (`high` maps to `high`, `medium` to `medium`, `low` to `low`), against the same scope, **without** `--fix` or `--comment` — applying findings mid-gate would invalidate the verification numbers below, and posting needs a PR that may not exist yet.
+   **Built-in `/code-review`:** invoke it via the `Skill` tool by the bare name `code-review` at the effort from config (`high` maps to `high`, `medium` to `medium`, `low` to `low`), against the same scope, **without** `--fix` or `--comment`. It can run in the background: wait for its findings before the verdict. The two flags are left out because applying findings mid-gate would invalidate the verification numbers below, and posting needs a PR that may not exist yet.
 
    **`frontend-harness:semantic-reviewer`:** launch it with the same scope, one subagent per angle, **in parallel in a single message**. The effort picks the angles: `low` → `correctness`; `medium` → `correctness`, `robustness-security`; `high` → all three, including `cleanup`. Pass `model: "sonnet"` on the `cleanup` call; leave `correctness` and `robustness-security` on the session model. Then do one verification pass yourself over what comes back: for every CONFIRMED finding re-read the cited lines and check the scenario is real (a test, a type or a guard it overlooked makes it a false positive: drop it and say so). Duplicates across angles count once.
 
-   Split the output in the verdict, whichever engine ran:
-   - a correctness or robustness-security finding marked CONFIRMED is blocking, same bar as a High-severity reviewer finding — send it back through step 2's loop;
-   - a finding carrying no verdict counts as CONFIRMED (the built-in omits the field on an inline run, so keying on CONFIRMED alone would match nothing there); re-read the cited line yourself before acting on an unverified one;
-   - PLAUSIBLE findings and everything from the cleanup angle are "Fix suggested but not blocking": they never gate a commit alone. Applying them is not part of this gate: if the user wants them, the caller applies them and that diff goes through step 2's loop — not a second full semantic review.
+   Split the output in the verdict by the labels of the engine that ran:
+
+   | Engine | Blocking | Fix suggested but not blocking |
+   | ------ | -------- | ------------------------------ |
+   | `semantic-reviewer` | CONFIRMED from `correctness` or `robustness-security` | PLAUSIBLE, and everything from `cleanup` |
+   | built-in `/code-review` | Important | Nit, Pre-existing |
+
+   - Blocking has the same bar as a High-severity reviewer finding: re-read the cited lines, then send it back through step 2's loop.
+   - A built-in finding with no severity label: re-read the cited lines and decide yourself. It blocks only if it is a real bug that this diff adds or makes worse.
+   - A Pre-existing finding about security doesn't block, but name it to the user separately instead of leaving it in the list.
+   - Non-blocking findings never gate a commit alone. Applying them is not part of this gate: if the user wants them, the caller applies them and that diff goes through step 2's loop — not a second full semantic review.
 
    This complements step 1: `frontend-harness:code-reviewer` runs the project's linters and checks its conventions, the semantic review brings generic angles.
 6. **Verification checklist** — confirm each item from a real run rather than asserting it. For the principle behind this, `superpowers:verification-before-completion` says it well, if that plugin is installed; it is not required.

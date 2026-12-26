@@ -80,7 +80,8 @@ def out_dir(pr: int, explicit: str | None = None) -> str:
 
 
 def _configured_temp_dir() -> "str | None":
-    for name in ("frontend-harness.json", "frontend-harness.local.json"):
+    # The personal file wins over the committed one, as in hooks/lib/config.cjs.
+    for name in ("frontend-harness.local.json", "frontend-harness.json"):
         try:
             value = read_json(os.path.join(".claude", name)).get("paths", {}).get("tempDir")
         except (OSError, ValueError, AttributeError):

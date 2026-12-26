@@ -1,5 +1,5 @@
 {
-  "$schema": "https://raw.githubusercontent.com/OWNER/frontend-harness/main/config/frontend-harness.schema.json",
+  "$schema": "https://raw.githubusercontent.com/artemiusz-dev/frontend-harness/main/config/frontend-harness.schema.json",
   "commands": {
     "lint": "npm run lint",
     "lintFix": "npm run lint:fix",
