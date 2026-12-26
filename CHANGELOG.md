@@ -1,6 +1,6 @@
 # Changelog
 
-## 0.3.1 - 2026-12-09
+## 0.3.1 - 2026-12-26
 
 - `lint-fix` only runs a linter installed in the project (its own or a parent `node_modules`, so
   hoisted workspace installs still work). Before, a global `eslint` reachable through `NODE_PATH`
