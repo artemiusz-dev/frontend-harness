@@ -24,6 +24,19 @@ jobs:
       - run: npm test
       - run: python3 -m unittest discover -s skills/pr-review/scripts -p 'test_*.py'
 
+  plugin:
+    # Manifests, hooks.json and skill/agent frontmatter, with warnings as errors. Needs no login.
+    if: ${{ !startsWith(github.ref, 'refs/tags/') }}
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version: '24'
+      # Pinned: a new release can add warnings, which should not break unrelated changes.
+      - run: npm install -g @anthropic-ai/claude-code@2.1.358
+      - run: claude plugin validate . --strict
+
   secrets:
     if: ${{ !startsWith(github.ref, 'refs/tags/') }}
     runs-on: ubuntu-24.04
