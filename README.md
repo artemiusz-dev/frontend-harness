@@ -133,7 +133,13 @@ node scripts/dev-setup.cjs   # once per clone: enables the commit-msg and pre-pu
 npm test
 ```
 
-`npm test` runs every `*.test.cjs` under `hooks/` and `scripts/` (no dependencies). `python3 -m unittest
-discover -s skills/pr-review/scripts -p 'test_*.py'` tests the PR-review scripts. `python3
-skills/pr-review/scripts/diff_anchors.py <files.json>` self-tests the anchor logic against saved fixtures.
+`npm test` runs every `*.test.cjs` under `hooks/` and `scripts/` (no dependencies). The PR-review
+scripts have their own tests, which never contact GitHub:
+
+```bash
+python3 -m unittest discover -s skills/pr-review/scripts -p 'test_*.py'
+claude plugin validate . --strict
+```
+
+To check the anchor logic against a real PR, run `diff_anchors.py` on the `files.json` that `fetch_pr.py` saved.
 Commit format and the release flow are in [CONTRIBUTING.md](CONTRIBUTING.md).
