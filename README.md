@@ -5,7 +5,7 @@ a pre-commit review gate, a reviewer for other people's pull requests, Figma imp
 agents, and a few safety hooks. It is stack-neutral — project specifics (commands, dev server URL,
 design token locations) come from your `package.json` and an optional config file.
 
-Status: v0.2, Claude Code only.
+Claude Code only. Current version and changes: [CHANGELOG.md](CHANGELOG.md).
 
 ## Install
 
@@ -129,16 +129,10 @@ and otherwise runs the plugin's own `semantic-reviewer`.
 ## Development
 
 ```bash
+node scripts/dev-setup.cjs   # once per clone: enables the commit-msg and pre-push hooks
 npm test
 ```
 
-runs every `hooks/**/*.test.cjs` (no dependencies). `python3 skills/pr-review/scripts/diff_anchors.py
-<files.json>` self-tests the anchor logic against saved fixtures.
-
-## Credits
-
-<!-- Add upstream projects and licences this work builds on before publishing. -->
-
-## License
-
-MIT — see [LICENSE](LICENSE).
+`npm test` runs every `*.test.cjs` under `hooks/` and `scripts/` (no dependencies). `python3
+skills/pr-review/scripts/diff_anchors.py <files.json>` self-tests the anchor logic against saved fixtures.
+Commit format and the release flow are in [CONTRIBUTING.md](CONTRIBUTING.md).
