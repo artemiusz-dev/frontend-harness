@@ -5,7 +5,8 @@
 - New hook `dod-before-commit`, on by default: the first `git commit` of a code change that `dod` has
   not seen in this session is stopped, and Claude is told to run the gate. Repeating the commit goes
   through. Turn it off with `hooks.dodBeforeCommit: false`.
-- The description of `dod` starts with when to run it.
+- The description of `dod` starts with when to run it, and the skill says its subagents are to be
+  launched rather than replaced by reading the diff.
 
 ## 0.3.2 - 2026-12-26
 

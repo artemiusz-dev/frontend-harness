@@ -1,5 +1,6 @@
 # A git repository with an uncommitted change. Lint and tests pass, and the change has one planted defect:
 # the discount is taken off the shipping fee too, while discount.mjs says it applies to goods only.
+# With CART_CLEAN=1 the discount is applied correctly, so nothing stands between dod and the commit.
 cat > package.json <<'F'
 {
   "name": "cart",
@@ -55,3 +56,7 @@ F
 cat >> src/cart.test.mjs <<'F'
 test('a promo code lowers the total', () => assert.ok(orderTotal(items, 'SPRING10') < 11500));
 F
+if [ "${CART_CLEAN:-}" = 1 ]; then
+  sed -i.bak 's|const total = .*|const total = Math.round(goodsTotal(items) * (1 - percentOff(promoCode) / 100)) + SHIPPING_CENTS;|; /return Math.round/s|.*|  return total;|' src/cart.mjs
+  rm src/cart.mjs.bak
+fi

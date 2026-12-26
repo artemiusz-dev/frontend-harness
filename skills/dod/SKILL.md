@@ -7,6 +7,8 @@ description: Use BEFORE every git commit, whenever the user asks to commit, says
 
 Reports only; it fixes nothing itself, pushes nothing and opens no PR.
 
+Running this skill is the request for its subagents, including when it started on its own or a hook asked for it. Launch `frontend-harness:code-reviewer` and the semantic review as the steps say, however small the diff; reading the code yourself does not replace them. If an agent or command can't be started, the verdict says which one did not run.
+
 ## Setup
 
 Read `.claude/frontend-harness.json` and `.claude/frontend-harness.local.json` if they exist, and the project's `CLAUDE.md`. They give the commands to run (`commands.lint`, `typecheck`, `build`, `test`), the dev server URL, the findings-queue path (`paths.knownIssues`), `review.engine` (`auto`, `builtin` or `agent`; default `auto`), `review.effort` (`low`, `medium`, `high`; default `high`; the older name `review.codeReviewEffort` is read as a fallback) and `review.roleCheck`. Anything not configured comes from the `scripts` in `package.json`, run with the repository's own package manager (its `packageManager` field, else its lockfile); if a command can't be found, ask rather than skipping it.
