@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## 0.4.0 - 2026-12-27
 
 - New hook `dod-before-commit`, on by default: the first `git commit` of a code change that `dod` has
   not seen in this session is stopped, and Claude is told to run the gate. Repeating the commit goes
