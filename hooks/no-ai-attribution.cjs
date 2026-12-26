@@ -3,12 +3,13 @@ const path = require('node:path');
 const { loadConfig } = require('./lib/config.cjs');
 
 // PreToolUse (Bash): denies git/gh commands that author text carrying an AI attribution (a
-// Co-Authored-By trailer naming Claude, a "Generated with" footer, the robot emoji).
+// Co-Authored-By trailer naming an AI, a "Generated with/by" footer, a Claude session trailer or link,
+// the robot emoji). Best effort: a message hidden in `bash -c "..."` or a script is not seen.
 // Off by default; enable with `hooks.noAiAttribution: true` in .claude/frontend-harness.json or
 // FRONTEND_HARNESS_NO_AI_ATTRIBUTION=1.
 
-// Shell-aware enough to find the message: quotes are stripped, and `&&`, `||`, `;`, `|`
-// and newlines end a segment. Scanning the raw command instead would deny
+// Shell-aware enough to find the message: quotes are stripped, and `&&`, `||`, `;`, `|`, `&`,
+// subshell parentheses and newlines end a segment. Scanning the raw command instead would deny
 // `git commit -m x && rg "Co-Authored-By: Claude" docs/`, which carries no byline at all.
 function toSegments(command) {
   const segments = [];
@@ -16,6 +17,7 @@ function toSegments(command) {
   let cur = '';
   let started = false;
   let quote = null;
+  let substitution = 0; // depth of unquoted `$(`, whose `)` does not end the segment
 
   const endToken = () => {
     if (started) tokens.push(cur);
@@ -57,6 +59,16 @@ function toSegments(command) {
       endSegment();
     } else if (c === '|') {
       endSegment();
+    } else if (c === '&' && command[i - 1] !== '>' && command[i + 1] !== '>') {
+      endSegment(); // a background `&`, not the `2>&1` or `&>` redirects
+    } else if (c === '(' && (substitution || command[i - 1] === '$')) {
+      substitution++;
+      cur += c;
+    } else if (c === ')' && substitution) {
+      substitution--;
+      cur += c;
+    } else if ((c === '(' && !started) || c === ')') {
+      endSegment();
     } else {
       cur += c;
       started = true;
@@ -80,11 +92,18 @@ function heredocBodies(command) {
   return bodies;
 }
 
-// `-am` is `-a -m`, and the message follows it like any other `-m`.
-function expandBundles(tokens) {
+// `-am` is `-a -m`, and the message follows it like any other `-m`. A value can also be glued to
+// its flag: `-m"text"`, `-F"file"`.
+function expandBundles(tokens, kind) {
+  const glued =
+    kind === 'git' ? /^-([aeinopqsvz]*)([mF])([^]+)$/ : /^-()([btFf])([^]+)$/;
   const out = [];
   for (const t of tokens) {
-    if (/^-[A-Za-z]{2,}$/.test(t))
+    const g = glued.exec(t);
+    if (g) {
+      for (const ch of g[1]) out.push('-' + ch);
+      out.push('-' + g[2], g[3]);
+    } else if (/^-[A-Za-z]{2,}$/.test(t))
       for (const ch of t.slice(1)) out.push('-' + ch);
     else out.push(t);
   }
@@ -100,6 +119,25 @@ const GIT_GLOBAL_WITH_VALUE = new Set([
   '--namespace',
 ]);
 
+// Words that can stand before the command itself: `VAR=x git …`, `command git …`, `then git …`.
+const PREFIX =
+  /^(?:[A-Za-z_]\w*=[^]*|command|env|exec|nohup|sudo|time|if|then|else|do|while|until|!|\{)$/;
+
+function withoutPrefix(tokens) {
+  const start = tokens.findIndex((t) => !PREFIX.test(t));
+  return start === -1 ? [] : tokens.slice(start);
+}
+
+// `gh -R owner/repo pr create` and `gh pr -R owner/repo create` are both `gh pr create`.
+function ghWords(tokens) {
+  const words = [];
+  for (let i = 1; i < tokens.length && words.length < 2; i++) {
+    if (tokens[i] === '-R' || tokens[i] === '--repo') i++;
+    else if (!tokens[i].startsWith('-')) words.push(tokens[i]);
+  }
+  return words;
+}
+
 function authoringKind(tokens) {
   const bin = path.basename(tokens[0] || '').replace(/\.(exe|cmd)$/i, '');
   if (bin === 'git') {
@@ -113,7 +151,7 @@ function authoringKind(tokens) {
       : null;
   }
   if (bin === 'gh') {
-    const [noun, verb] = [tokens[1], tokens[2]];
+    const [noun, verb] = ghWords(tokens);
     // `gh api` posts review and comment bodies — the path CLAUDE.md names for pr-review.
     if (noun === 'api') return 'gh';
     if (
@@ -214,8 +252,11 @@ function collectMessageText(tokens, baseDir, kind) {
 // constantly. The trailer and the name have to sit on one line, and the name must not be the
 // `.claude/` directory.
 const ATTRIBUTION = [
-  /^[^\S\n]*Co-Authored-By:.*(?:(?<![./\w-])Claude\b|noreply@anthropic\.com)/im,
-  /Generated with \[Claude Code\]/i,
+  /^[^\S\n]*Co-Authored-By:.*(?:(?<![./\w-])(?:Claude|Copilot|ChatGPT|Codex|aider)\b|noreply@(?:anthropic|openai)\.com|cursoragent@cursor\.com|devin-ai-integration|gemini-code-assist)/im,
+  /Generated (?:with|by) \[?Claude Code\b/i,
+  /^[^\S\n]*Claude-Session:/im,
+  // Links to a session, project or shared page; `claude.ai/code` on its own is a product mention.
+  /\bclaude\.ai\/(?:code\/(?:session_|project\/|artifact\/)|(?:chat|project|share|artifact)\/)/i,
   /\u{1F916}/u,
 ];
 
@@ -240,9 +281,10 @@ process.stdin.on('end', () => {
   let rawScan = false;
 
   for (const raw of toSegments(command)) {
-    const tokens = expandBundles(raw);
-    const kind = authoringKind(tokens);
+    const words = withoutPrefix(raw);
+    const kind = authoringKind(words);
     if (!kind) continue;
+    const tokens = expandBundles(words, kind);
     authoring = true;
     const collected = collectMessageText(tokens, baseDir, kind);
     text += '\n' + collected.text;
@@ -269,7 +311,7 @@ process.stdin.on('end', () => {
           hookEventName: 'PreToolUse',
           permissionDecision: 'deny',
           permissionDecisionReason:
-            'Blocked: AI attribution is disabled for this project — remove the Co-Authored-By trailer, the "Generated with" footer and the robot emoji from the message, then retry.',
+            'Blocked: AI attribution is disabled for this project — remove AI Co-Authored-By and Claude-Session trailers, "Generated with/by" footers, claude.ai links and the robot emoji from the message, then retry.',
         },
       }),
     );

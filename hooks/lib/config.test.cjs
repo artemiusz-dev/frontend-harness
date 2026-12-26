@@ -34,6 +34,32 @@ function project({ pkg, shared, local, raw = {} } = {}) {
   check('does not invent commands the project lacks', !('typecheck' in detectCommands(project({ pkg: { scripts: { test: 'x' } } }))));
 }
 {
+  const scripts = { lint: 'x', test: 'x' };
+  const withLock = (file) => {
+    const dir = project({ pkg: { scripts } });
+    fs.writeFileSync(path.join(dir, file), '');
+    return detectCommands(dir);
+  };
+  for (const [file, pm] of [['pnpm-lock.yaml', 'pnpm'], ['yarn.lock', 'yarn'], ['bun.lock', 'bun'], ['bun.lockb', 'bun']]) {
+    const commands = withLock(file);
+    check(`${file} means ${pm}, with no -- before the test path`,
+      commands.lint === `${pm} run lint` && commands.testFile === `${pm} run test {path}`, commands);
+  }
+  check('package-lock.json means npm', withLock('package-lock.json').testFile === 'npm run test -- {path}');
+  const declared = project({ pkg: { scripts, packageManager: 'pnpm@10.0.0' } });
+  fs.writeFileSync(path.join(declared, 'package-lock.json'), '');
+  check('packageManager beats a lockfile', detectCommands(declared).lint === 'pnpm run lint', detectCommands(declared));
+
+  const root = project({ pkg: {} });
+  fs.writeFileSync(path.join(root, 'pnpm-lock.yaml'), '');
+  const app = path.join(root, 'packages', 'app');
+  fs.mkdirSync(app, { recursive: true });
+  fs.writeFileSync(path.join(app, 'package.json'), JSON.stringify({ scripts }));
+  check('outside git, a lockfile above the project is ignored', detectCommands(app).lint === 'npm run lint', detectCommands(app));
+  fs.mkdirSync(path.join(root, '.git'));
+  check('in a repository, a workspace package uses the root lockfile', detectCommands(app).lint === 'pnpm run lint', detectCommands(app));
+}
+{
   const dir = project({
     pkg: { scripts: { test: 'x' } },
     shared: { commands: { test: 'pnpm test' }, hooks: { noAiAttribution: true }, devServerUrl: 'http://a' },

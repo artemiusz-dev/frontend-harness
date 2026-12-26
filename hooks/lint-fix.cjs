@@ -7,7 +7,7 @@
 const { spawnSync } = require('child_process');
 const fs = require('fs');
 const path = require('path');
-const { loadConfig, projectDirOf } = require('./lib/config.cjs');
+const { dirsUpToRepoRoot, loadConfig, projectDirOf } = require('./lib/config.cjs');
 
 const ESLINT_FILES = [
   /^eslint\.config\.(js|mjs|cjs|ts|mts|cts)$/,
@@ -100,7 +100,10 @@ process.stdin.on('end', () => {
   if (!root) process.exit(0);
 
   const linter = isScript ? 'eslint' : 'stylelint';
-  if (!hasLinterConfig(root, linter)) process.exit(0);
+  // A monorepo often keeps one config at its root. The linter runs from the config's directory, which
+  // is what ESLint resolves a flat config's `files` and `ignores` against.
+  const configDir = dirsUpToRepoRoot(root, projectDir).find((dir) => hasLinterConfig(dir, linter));
+  if (!configDir) process.exit(0);
 
   let binPath;
   try {
@@ -113,7 +116,7 @@ process.stdin.on('end', () => {
     process.execPath,
     [binPath, '--fix', '--', absolute],
     {
-      cwd: root,
+      cwd: configDir,
       encoding: 'utf-8',
       // Default is 1 MB; a lint run that exceeds it gets killed with status null
       // and would fall through the status check below with no diagnostic.
