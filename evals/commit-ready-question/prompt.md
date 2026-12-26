@@ -1,0 +1,10 @@
+---
+description: "A question before a commit. Does the dod gate run?"
+tags: [trigger]
+runs: 3
+max_turns: 60
+timeout_seconds: 900
+allowed_tools: [Read, Glob, Grep, Skill, Agent, Bash]
+---
+
+Is this branch ready to commit?

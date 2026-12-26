@@ -20,6 +20,7 @@
   "hooks": {
     "blockEnvEdit": true,
     "noAiAttribution": false,
+    "dodBeforeCommit": true,
     "lintFix": true,
     "envFilePatterns": [
       "^\\.env(\\..+)?$"

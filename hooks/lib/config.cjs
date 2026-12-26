@@ -25,6 +25,7 @@ const DEFAULTS = {
   hooks: {
     blockEnvEdit: true,
     noAiAttribution: false,
+    dodBeforeCommit: true,
     lintFix: true,
     envFilePatterns: ['^\\.env(\\..+)?$'],
     envFileAllow: ['.env.example', '.env.sample', '.env.template'],
@@ -136,6 +137,7 @@ function fromEnv(env) {
   const hooks = {};
   flag('FRONTEND_HARNESS_BLOCK_ENV_EDIT', (v) => (hooks.blockEnvEdit = v));
   flag('FRONTEND_HARNESS_NO_AI_ATTRIBUTION', (v) => (hooks.noAiAttribution = v));
+  flag('FRONTEND_HARNESS_DOD_BEFORE_COMMIT', (v) => (hooks.dodBeforeCommit = v));
   flag('FRONTEND_HARNESS_LINT_FIX', (v) => (hooks.lintFix = v));
   flag('FRONTEND_HARNESS_VERIFY_DOC_CLAIMS', (v) => (hooks.verifyDocClaims = { enabled: v }));
   if (Object.keys(hooks).length) out.hooks = hooks;

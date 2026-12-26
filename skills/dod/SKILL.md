@@ -1,11 +1,13 @@
 ---
 name: dod
-description: Runs a Definition-of-Done gate on a diff — the `frontend-harness:code-reviewer` agent, `frontend-harness:design-qa` for Figma-sourced components, a semantic review (the plugin's own `frontend-harness:semantic-reviewer`, or the built-in `/code-review` when present), and a verification checklist (lint, build, tests, browser check, commit scoping). Use before any commit, and before any `git push` or `gh pr create` when it hasn't run on the branch's current HEAD — a request to create a PR triggers this gate first.
+description: Use BEFORE every git commit, whenever the user asks to commit, says they are about to commit, or asks whether a change is ready to commit, push or merge; also before `git push` or `gh pr create` when it hasn't run on the branch's current HEAD. Definition-of-Done gate on a diff — runs the `frontend-harness:code-reviewer` agent, `frontend-harness:design-qa` for Figma-sourced components, a semantic review (the built-in `/code-review` when present, or the plugin's own `frontend-harness:semantic-reviewer`) and a verification checklist (lint, build, tests, browser check, commit scoping), and gives one verdict.
 ---
 
 # Definition of Done
 
 Reports only; it fixes nothing itself, pushes nothing and opens no PR.
+
+Running this skill is the request for its subagents, including when it started on its own or a hook asked for it. Launch `frontend-harness:code-reviewer` and the semantic review as the steps say, however small the diff; reading the code yourself does not replace them. If an agent or command can't be started, the verdict says which one did not run.
 
 ## Setup
 
