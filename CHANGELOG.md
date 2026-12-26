@@ -1,5 +1,14 @@
 # Changelog
 
+## 0.3.2 - 2026-12-26
+
+- `dod` reads the built-in `/code-review` severities: Important blocks, Nit and Pre-existing do not.
+  Before, a finding without a CONFIRMED label counted as blocking. The labels of `semantic-reviewer`
+  work as before.
+- `dod` and `code-reviewer` run `package.json` scripts with the repository's package manager.
+- `pr-review` scripts take `paths.tempDir` from `frontend-harness.local.json` before the shared file.
+- The example config's `$schema` points at this repository.
+
 ## 0.3.1 - 2026-12-26
 
 - `lint-fix` only runs a linter installed in the project (its own or a parent `node_modules`, so

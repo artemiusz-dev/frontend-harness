@@ -133,6 +133,7 @@ node scripts/dev-setup.cjs   # once per clone: enables the commit-msg and pre-pu
 npm test
 ```
 
-`npm test` runs every `*.test.cjs` under `hooks/` and `scripts/` (no dependencies). `python3
+`npm test` runs every `*.test.cjs` under `hooks/` and `scripts/` (no dependencies). `python3 -m unittest
+discover -s skills/pr-review/scripts -p 'test_*.py'` tests the PR-review scripts. `python3
 skills/pr-review/scripts/diff_anchors.py <files.json>` self-tests the anchor logic against saved fixtures.
 Commit format and the release flow are in [CONTRIBUTING.md](CONTRIBUTING.md).
