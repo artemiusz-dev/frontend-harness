@@ -10,6 +10,8 @@ const path = require('node:path');
 const { redact } = require('./session_digest.cjs');
 
 const SCRIPT = path.join(__dirname, 'session_digest.cjs');
+// Joined at run time, so that the secret scan of this repository doesn't take it for a real one.
+const FAKE_TOKEN = ['abcdefghijkl', 'mnop1234'].join('');
 let failed = 0;
 function check(name, ok, detail = '') {
   console.log(`${ok ? 'PASS' : 'FAIL'}  ${name}${ok ? '' : `\n      ${detail}`}`);
@@ -66,7 +68,7 @@ save('main', [
   result('e1', 'ok', { toolUseResult: { structuredPatch: [{ lines: ['+a', '+b', '-c', ' d'] }] } }),
   agent(use('b1', 'Bash', { command: 'npm test' })),
   result('b1', 'Exit code 1\n2 failing', {}, true),
-  agent(use('b2', 'Bash', { command: 'curl -H "Authorization: Bearer abcdefghijklmnop1234"' })),
+  agent(use('b2', 'Bash', { command: `curl -H "Authorization: Bearer ${FAKE_TOKEN}"` })),
   result('b2', 'done'),
   agent(use('a1', 'Agent', { subagent_type: 'Explore', description: 'find callers' })),
   result('a1', 'three callers'),
@@ -130,7 +132,7 @@ check('a failed command is marked with its output', has(/RUN npm test → failed
 check('lookups are joined on one line', has(/LOOK Read a\.js; Grep export/), one.digest);
 check('a compaction is marked', has(/COMPACTED/));
 check('edits made by a subagent are included', has(/^s1a1:2 EDIT src\/b\.js \+2/) && !/chatter|Prompt written/.test(one.digest), one.digest);
-check('credentials are masked', !/abcdefghijklmnop1234/.test(one.digest));
+check('credentials are masked', !one.digest.includes(FAKE_TOKEN) && /Bearer \[redacted\]/.test(one.digest));
 check('unknown records are counted', one.info.notes.some((n) => /brand-new-record \(1\)$/.test(n)), JSON.stringify(one.info));
 check('the digest is private', (fs.statSync(one.file).mode & 0o077) === 0);
 
