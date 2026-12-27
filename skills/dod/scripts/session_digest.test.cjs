@@ -128,9 +128,9 @@ check('an approved plan is marked and saved as approved', has(/PLAN approved/) &
 check('a plan written to a file later is kept too, with its edits', /written/.test(one.plans[2].how) && one.plans[2].editedAt.length === 2, JSON.stringify(one.plans));
 check('a question asked through the app is kept', has(/ASK CSV is done — Publish it\? — \["Yes, publish"\]/), one.digest);
 check('a background agent hands in a REPORT, not a message', has(/SUBAGENT .*started, see REPORT/) && has(/ REPORT found two problems$/) && !/Command finished|harness: note/.test(one.digest) && !has(/(USER|MESSAGE) .*found two/), one.digest);
-check('files written and commits made in the shell are named', has(/writes: src\/x\.js, src\/z\.js, src\/y\.js; commits: fix: sort/), one.digest);
-check('a write through a variable and a commit message from stdin are named', has(/\[writes: src\/py\.js; commits: feat: from a file\]/), one.digest);
-check('a failed commit is not listed as made', !/commits: fix: blocked/.test(one.digest));
+check('files written and commits made in the shell are named', has(/writes: src\/x\.js, src\/z\.js, src\/y\.js; commit attempted: fix: sort/), one.digest);
+check('a write through a variable and a commit message from stdin are named', has(/\[writes: src\/py\.js; commit attempted: feat: from a file\]/), one.digest);
+check('a failed commit is not listed as made', !/commit[^:\]]*: fix: blocked/.test(one.digest));
 check('a question whose call failed is left out', !/Never shown/.test(one.digest));
 check('redirects of output are not files', !/writes: [^\]]*(dev\/null|&1)/.test(one.digest), one.digest);
 check('pasted text is marked', has(/USER Look at this \[pasted: error log\]/), users.join('\n'));
@@ -161,6 +161,17 @@ const many = run('--session', 'main', '--branch', 'feat');
 check('--branch adds this repository\'s sessions, oldest first', many.info.sessions === 2 && /s1:1 USER First half/.test(many.digest), many.digest);
 check('--branch leaves out other branches and repositories', !/Unrelated|Another repo/.test(many.digest));
 check('without --branch only the session is read', one.info.sessions === 1);
+
+save('stale', [
+  user('Plan it'),
+  agent(use('a', 'Write', { file_path: '/u/.claude/plans/p.md', content: 'v1' })), result('a', 'ok'),
+  agent(use('b', 'Write', { file_path: '/u/.claude/plans/p.md', content: 'v2' })), result('b', 'ok'),
+  agent(use('c', 'ExitPlanMode', { plan: 'v1' })), result('c', "The user doesn't want to proceed. the user said: no", {}, true),
+  agent(use('d', 'Bash', { command: 'git commit -m "fix: done"' })), result('d', '[feat 1a2b3c4] fix: done\n 1 file changed'),
+]);
+const stale = run('--session', 'stale');
+check('a refusal belongs to the version in the file', stale.plans.length === 2 && !/refused/.test(stale.plans[0].how) && /refused by the user at s1:6/.test(stale.plans[1].how), JSON.stringify(stale.plans));
+check('a commit git confirmed is listed as made', /\[commits: fix: done\]/.test(stale.digest), stale.digest);
 
 save('long', [user('Keep this wish'), ...Array.from({ length: 300 }, () => agent(say('word '.repeat(400)))), user('And this one')]);
 const long = run('--session', 'long', '--max-chars', '60000');

@@ -318,6 +318,7 @@ function toEvents(records, prefix, seen = new Set()) {
     if (event.shell) {
       const made = madeCommits(output);
       if (made.length || failed) event.shell.commits = made;
+      event.shell.confirmed = made.length > 0;
       if (!failed && plans.length && event.shell.files.some((f) => PLAN_FILE.test(f))) plans.at(-1).edits.push(event);
     }
     const result = row.toolUseResult;
@@ -331,7 +332,12 @@ function toEvents(records, prefix, seen = new Set()) {
       // The user's reason, when they gave one, is only here and not in a message of its own.
       const reason = output.match(/the user said:\s*([\s\S]+)/i);
       event.result = `refused by the user${reason ? `: ${reason[1]}` : ''}`;
-      if (name === 'ExitPlanMode' && call.input.plan) keepPlan(event, call.input.plan, 'refused by the user');
+      if (name === 'ExitPlanMode') {
+        // The call can carry the text of one version earlier than the file, so the file wins.
+        const last = plans.at(-1);
+        if (last && last.fromFile) last.how += `, refused by the user at ${event.ref}`;
+        else if (call.input.plan) keepPlan(event, call.input.plan, 'refused by the user');
+      }
     } else if (failed && row.toolDenialKind) {
       event.result = row.toolDenialKind === 'interrupted' ? 'cut off' : `not allowed (${row.toolDenialKind})`;
       event.output = output;
@@ -350,7 +356,10 @@ function toEvents(records, prefix, seen = new Set()) {
       event.text += patchSize(result);
       const file = String(call.input.file_path || '');
       if (PLAN_FILE.test(file)) {
-        if (name === 'Write' && call.input.content) keepPlan(event, call.input.content, 'written to a file');
+        if (name === 'Write' && call.input.content) {
+          keepPlan(event, call.input.content, 'written to a file');
+          plans.at(-1).fromFile = true;
+        }
         else if (plans.length) plans.at(-1).edits.push(event);
       }
     } else if (event.kind === 'RUN' || event.kind === 'SUBAGENT') {
@@ -377,10 +386,10 @@ function tail(text, max) {
 
 // Each step shortens more. User messages, edits, questions and plan events are always kept.
 const LIMITS = [
-  { user: 4000, agent: 900, run: 300, output: 300, look: true },
-  { user: 3000, agent: 500, run: 200, output: 160, look: false },
-  { user: 2000, agent: 250, run: 140, output: 80, look: false },
-  { user: 1200, agent: 120, run: 90, output: 0, look: false },
+  { user: 4000, agent: 900, report: 3000, run: 300, output: 300, look: true },
+  { user: 3000, agent: 500, report: 1800, run: 200, output: 160, look: false },
+  { user: 2000, agent: 250, report: 900, run: 140, output: 80, look: false },
+  { user: 1200, agent: 120, report: 400, run: 90, output: 0, look: false },
 ];
 
 function render(parts, limits) {
@@ -399,10 +408,10 @@ function render(parts, limits) {
         continue;
       }
       flush();
-      const max = e.kind === 'USER' || e.kind === 'MESSAGE' || e.kind === 'ASK' ? limits.user : e.kind === 'RUN' ? limits.run : limits.agent;
+      const max = e.kind === 'USER' || e.kind === 'MESSAGE' || e.kind === 'ASK' ? limits.user : e.kind === 'RUN' ? limits.run : e.kind === 'REPORT' ? limits.report : limits.agent;
       let line = `${e.ref} ${e.kind} ${clip(e.text, max)}`;
-      const { files = [], commits = [] } = e.shell || {};
-      const effects = [files.length && `writes: ${files.join(', ')}`, commits.length && `commits: ${commits.join(' / ')}`].filter(Boolean);
+      const { files = [], commits = [], confirmed } = e.shell || {};
+      const effects = [files.length && `writes: ${files.join(', ')}`, commits.length && `${confirmed ? 'commits' : 'commit attempted'}: ${commits.join(' / ')}`].filter(Boolean);
       if (effects.length) line += ` [${clip(effects.join('; '), 500)}]`;
       if (e.result) line += ` → ${clip(e.result, limits.user)}`;
       if (e.output && limits.output) line += ` | ${e.kind === 'SUBAGENT' ? clip(e.output, limits.agent) : tail(e.output, limits.output)}`;
@@ -459,7 +468,7 @@ function build({ session, branch, cwd, maxChars }) {
   const head = ['# Session digest', '', ...(notes.length ? notes.map((t) => `- Note: ${t}`) : ['- Complete: nothing was left out but the output of tools.'])];
   const plans = sessions
     .flatMap((s) => s.plans)
-    .map((p) => ({ ref: p.event.ref, how: p.how, text: p.text, editedAt: p.edits.map((e) => e.ref) }));
+    .map((p) => ({ ref: p.event.ref, how: p.how.replaceAll('KEY:', `${p.event.ref.split(':')[0]}:`), text: p.text, editedAt: p.edits.map((e) => e.ref) }));
   return { sessions: sessions.length, digest: `${head.join('\n')}\n${body}\n`, plans, notes, sources: Object.fromEntries(parts.map((s) => [s.key, s.file])) };
 }
 
