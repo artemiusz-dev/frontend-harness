@@ -1,5 +1,7 @@
 # Changelog
 
+## 0.7.0 - 2026-12-27
+
 - `dod` compares finished work with its plan. When every step is done, or a push or PR is requested, the
   new read-only agent `session-reviewer` checks the approved plan against the diff and the log of the
   session. The verdict asks about work the user did not agree to and lists what was not done, assumed
