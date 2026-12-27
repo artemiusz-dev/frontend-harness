@@ -40,19 +40,22 @@ Once the branch carries commits, or a push or PR creation was requested (includi
 
    This complements step 1: `frontend-harness:code-reviewer` runs the project's linters and checks its conventions, the semantic review brings generic angles.
 6. **Session review — did the work follow the plan?** The diff shows what was built; the session log shows what was agreed, assumed and claimed on the way. Run it once, when the planned work is finished: a push or PR was requested, or every step of the plan is done. For a commit in the middle of a plan, or when `review.sessionReview` is `false`, skip it and say so in the verdict.
-   1. Build the digest: `node "${CLAUDE_SKILL_DIR}/scripts/session_digest.cjs" --session "${CLAUDE_SESSION_ID}"`, adding `--branch <branch>` unless the work is on the default branch. It prints the paths of `digest.md` and of `plan.md`, the last plan approved in Plan Mode. The files are private, in the system's temp directory: never copy them into the repository, a commit or a PR.
-   2. Pick the plan: the file under `<paths.tempDir>/plans/` that matches the ticket or branch, else the digest's `plan.md`, else a plan the user agreed to in this conversation. Check that it is about this diff. With no plan, skip the step and say "no plan to compare with".
-   3. Launch `frontend-harness:session-reviewer` with the paths of the plan, the digest and the script, and the diff scope. Pass no summary of your own: you did the work being reviewed.
+   1. Build the digest: `node "${CLAUDE_SKILL_DIR}/scripts/session_digest.cjs" --session "${CLAUDE_SESSION_ID}"`, adding `--branch <branch>` unless the work is on the default branch. It prints the paths of `digest.md` and of every version of the plan in the log, with how each came about. The files are private, in the system's temp directory: never copy them into the repository, a commit or a PR.
+   2. Pick the plan: the file under `<paths.tempDir>/plans/` that matches the ticket or branch, else the versions the script found, else a plan the user agreed to in this conversation. Pass all versions that are about this diff; the agent settles which one holds. With no plan, skip the step and say "no plan to compare with".
+   3. Launch `frontend-harness:session-reviewer` with the paths of the plan versions, the digest and the script, and the diff scope. Pass no summary of your own: you did the work being reviewed.
    4. Open the cited lines of every finding and drop what they don't support. You remember the session, but your memory is not evidence against a citation; a line in the log is.
 
    If the script exits with an error, the verdict says that the session review did not run and why. Delete the digest's directory when the verdict is written.
 
-   Nothing here blocks a commit on its own. In the verdict, under **Compared with the plan**, one line each and in the user's terms:
+   **Private data in the diff is Blocking**: say where it is and what kind, not the value, and hold the commit, push and PR. If it was already pushed, tell the user that at the top of the verdict.
+
+   Nothing else here blocks a commit on its own. In the verdict, under **Compared with the plan**, one line each and in the user's terms:
    - *Not agreed*: each departure as a question, keep or remove, with the reason the log gives. Don't remove anything yourself.
    - *Not done*: planned or requested, and missing.
    - *Assumed*: unverified or refuted assumptions the result depends on. A refuted one that makes the code wrong is a defect: treat it as Blocking in step 5's sense.
    - *Claimed without evidence*: run the check now, in step 7, instead of reporting the claim, if it can be run.
-   - Agreed departures get one line together.
+   - *Left behind*: side effects outside the diff that the user may want undone.
+   - Agreed departures and what the user was already told get one line together.
 7. **Verification checklist** — confirm each item from a real run rather than asserting it. For the principle behind this, `superpowers:verification-before-completion` says it well, if that plugin is installed; it is not required.
    - Lint passes with 0 warnings, using the configured command.
    - Build passes, if the project has one (it usually includes the typecheck).

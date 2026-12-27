@@ -47,7 +47,7 @@ hooks to run everywhere.
 | `/frontend-harness:init` | Sets the project up (see above). |
 | `frontend-harness:code-reviewer` | Read-only agent: runs your linters and typecheck in check-only mode, checks conventions, then hunts for defects that pass CI (access gates, cache and session lifecycle, fail-open defaults, forms with no persistence path, weak tests). |
 | `frontend-harness:plan-reviewer` | Read-only agent behind `plan-review`: starts without the planning conversation and returns proven defects, decisions for the user and the status of each assumption. |
-| `frontend-harness:session-reviewer` | Read-only agent behind step 6 of `dod`: compares the approved plan with the diff and a digest of the local session log, and returns departures you did not agree to, unfinished steps, assumptions and claims without evidence. |
+| `frontend-harness:session-reviewer` | Read-only agent behind step 6 of `dod`: compares the approved plan with the diff and a digest of the local session log, and returns private data copied into the diff, departures you did not agree to, unfinished steps, assumptions and claims without evidence. |
 | `frontend-harness:figma-implementer` | Builds a component from a Figma frame using your design tokens and component library. Needs the `figma` plugin. |
 | `frontend-harness:design-qa` | Compares the rendered component to the frame with measurements. Needs the `figma` and `chrome-devtools-mcp` plugins. |
 

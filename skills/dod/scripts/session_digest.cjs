@@ -7,9 +7,10 @@
 //
 // The session defaults to $CLAUDE_CODE_SESSION_ID, which Claude Code sets for shell commands. With
 // --branch, sessions of the same repository that worked on that branch are added, oldest first.
-// Writes digest.md, sources.json and, when a plan was approved in Plan Mode, plan.md to --out (default: a
-// new private directory under the system's temp directory, because logs can hold private code) and
-// prints their paths as JSON.
+// Writes digest.md, sources.json and one plan-<n>.md per version of the plan found in the log to --out
+// (default: a new private directory under the system's temp directory, because logs can hold private
+// code) and prints their paths as JSON. Which plan holds is for the reader to decide: a later version may
+// have been agreed to in words.
 //
 // The log format is internal to Claude Code and can change with any release. Unknown records are
 // skipped and counted; when no user message is recognised the script exits with 3 and writes nothing.
@@ -23,6 +24,9 @@ const path = require('node:path');
 const EDIT_TOOLS = new Set(['Edit', 'Write', 'MultiEdit', 'NotebookEdit']);
 const LOOKUP_TOOLS = new Set(['Read', 'Grep', 'Glob', 'LS', 'ToolSearch', 'TodoWrite', 'TaskCreate', 'TaskUpdate', 'TaskList', 'TaskGet']);
 const AGENT_TOOLS = new Set(['Agent', 'Task']);
+// Tools of the Claude apps through which the agent speaks to the user or asks for a decision.
+const SPEAKING_TOOL = /(?:^|__)(?:wrap_up|post_message|request_decision)$/;
+const PLAN_FILE = /(?:^|\/)plans?\/[^/]+\.md$|(?:^|\/)[^/]*\bplan\b[^/]*\.md$/i;
 const MAX_CHARS = 120000;
 
 const SECRETS = [
@@ -129,12 +133,15 @@ const stripReminders = (text) => text.replace(/<system-reminder>[\s\S]*?<\/syste
 function userText(row) {
   if (row.isMeta || row.isCompactSummary || row.isSidechain) return null;
   const origin = row.origin && row.origin.kind;
-  if (origin === 'task-notification') return null;
   const text = commandText(stripReminders(textOf(row.message && row.message.content)));
   if (!text) return null;
   const delivered = (origin && origin !== 'human') || row.textNotTyped || row.hostSaysNotTyped || DELIVERED.test(text);
   return { kind: delivered ? 'MESSAGE' : 'USER', text };
 }
+
+/** Pasted text is not the user's own wording, and can be long. */
+const markPasted = (text) =>
+  text.replace(/<pasted_content\b[^>]*>([\s\S]*?)(?:<\/pasted_content[^>]*>|$)/g, (_, body) => `[pasted: ${clip(body, 300)}]`);
 
 /** Slash and `!` commands as typed; '' for text that Claude Code injected. */
 function commandText(text) {
@@ -145,10 +152,32 @@ function commandText(text) {
     const args = text.match(/<command-args>([\s\S]*?)<\/command-args>/);
     return `${command[1]} ${args ? args[1] : ''}`.trim();
   }
-  return INJECTED.test(text) ? '' : text;
+  return INJECTED.test(text) ? '' : markPasted(text);
 }
 
 const relative = (file, cwd) => (cwd && file.startsWith(cwd + path.sep) ? file.slice(cwd.length + 1) : file);
+
+/** What a shell command visibly writes and commits. A hint for the reader, not a complete list. */
+function shellEffects(command) {
+  const files = new Set();
+  const collect = (re) => {
+    for (const m of command.matchAll(re)) files.add(m[1]);
+  };
+  collect(/(?<![0-9&<>=-])>{1,2}\s*["']?([\w./~-]*[\w-]\.[\w-]+|[\w./~-]+\/[\w.-]+)/g);
+  collect(/\btee\s+(?:-a\s+)?["']?([\w./~-]+)/g);
+  collect(/\bopen\(\s*["']([^"']+)["']\s*,\s*["'][wa]/g);
+  collect(/\bPath\(\s*["']([^"']+)["']\s*\)\.write_/g);
+  collect(/\bwriteFileSync\(\s*["'`]([^"'`]+)/g);
+  for (const m of command.matchAll(/\b(?:sed\s+(?:-\w+\s+)*-i|perl\s+-\w*i|git\s+(?:mv|rm)|rm|mv)\b([^\n;|&]*)/g)) {
+    for (const word of m[1].match(/(?<=\s)[\w./~-]+\.\w+(?=\s|$)/g) || []) files.add(word);
+  }
+  const written = [...files].filter((f) => !f.startsWith('/dev/'));
+  const commits = [];
+  if (/\bgit\b[^\n;|&]*\bcommit\b/.test(command)) {
+    for (const m of command.matchAll(/\bcommit\b[^\n]*?-\w*m\s*(?:"\$\(cat <<-?\s*['"]?\w+['"]?\s*\n([^\n]+)|"([^"\n]+)|'([^'\n]+))/g)) commits.push(m[1] || m[2] || m[3]);
+  }
+  return [written.length ? `writes: ${written.join(', ')}` : '', commits.length ? `commits: ${commits.join(' / ')}` : ''].filter(Boolean).join('; ');
+}
 
 function patchSize(result) {
   if (!result || typeof result !== 'object') return '';
@@ -172,7 +201,7 @@ function toEvents(records, prefix, seen = new Set()) {
   const events = [];
   const calls = new Map();
   const unknown = {};
-  let plan = null;
+  const plans = [];
   let typed = 0;
   const queued = new Set();
   const add = (n, kind, text, level) => {
@@ -193,6 +222,12 @@ function toEvents(records, prefix, seen = new Set()) {
         if (!block || block.type !== 'tool_result') continue;
         const call = calls.get(block.tool_use_id);
         if (call) finish(call, textOf(block.content), Boolean(block.is_error), row);
+      }
+      const raw = row.isCompactSummary || row.isSidechain ? '' : textOf(content);
+      if ((row.origin && row.origin.kind === 'task-notification') || /^\s*<(?:task-notification|agent-message)\b/.test(raw)) {
+        // How a background agent or command hands in its result.
+        add(n, 'REPORT', stripReminders(raw).replace(/<[^>]+>/g, ' '), 1);
+        continue;
       }
       if (row.isCompactSummary) add(n, 'COMPACTED', 'the agent went on from a summary of everything above', 0);
       const said = userText(row);
@@ -218,7 +253,7 @@ function toEvents(records, prefix, seen = new Set()) {
         else if (block.type === 'thinking' && block.thinking && block.thinking.trim()) add(n, 'THINK', block.thinking, 1);
         else if (block.type === 'tool_use') calls.set(block.id, start(n, block, row.cwd));
       }
-    } else if (row.message && typeof row.message === 'object') {
+    } else if (row.message && typeof row.message === 'object' && !/^api-/.test(row.type)) {
       // Only records that look like part of the conversation: the log has many kinds of bookkeeping.
       unknown[row.type] = (unknown[row.type] || 0) + 1;
     }
@@ -235,7 +270,16 @@ function toEvents(records, prefix, seen = new Set()) {
     }
     if (name === 'ExitPlanMode') return { name, input, event: add(n, 'PLAN', 'presented', 0) };
     if (AGENT_TOOLS.has(name)) return { name, input, event: add(n, 'SUBAGENT', `${input.subagent_type || ''} ${input.description || ''}`.trim(), 1) };
-    if (name === 'Bash' || name === 'PowerShell') return { name, input, event: add(n, 'RUN', input.command || '', 1) };
+    if (name === 'Bash' || name === 'PowerShell') {
+      const event = add(n, 'RUN', input.command || '', 1);
+      event.effects = shellEffects(input.command || '');
+      return { name, input, event };
+    }
+    if (SPEAKING_TOOL.test(name)) {
+      const parts = [input.recap, input.text, input.context, input.ask || input.question, input.actions || input.options];
+      const text = parts.filter(Boolean).map((x) => (typeof x === 'string' ? x : JSON.stringify(x))).join(' — ');
+      return { name, input, event: add(n, input.ask || input.question ? 'ASK' : 'AGENT', text, input.ask || input.question ? 0 : 1) };
+    }
     if (LOOKUP_TOOLS.has(name)) {
       const what = file ? relative(String(file), cwd) : input.pattern || input.query || '';
       return { name, input, event: add(n, 'LOOK', `${name} ${what}`.trim(), 2) };
@@ -262,7 +306,8 @@ function toEvents(records, prefix, seen = new Set()) {
       event.output = output;
     } else if (name === 'ExitPlanMode' && !failed) {
       event.text = 'approved';
-      plan = (result && result.plan) || call.input.plan || plan;
+      const text = (result && result.plan) || call.input.plan;
+      if (text) keepPlan(event, text, 'approved in Plan Mode');
     } else if (name === 'AskUserQuestion') {
       event.answer = output;
     } else if (failed) {
@@ -270,13 +315,25 @@ function toEvents(records, prefix, seen = new Set()) {
       event.output = output;
     } else if (EDIT_TOOLS.has(name)) {
       event.text += patchSize(result);
+      const file = String(call.input.file_path || '');
+      if (PLAN_FILE.test(file)) {
+        if (name === 'Write' && call.input.content) keepPlan(event, call.input.content, 'written to a file');
+        else if (plans.length) plans.at(-1).edits.push(event);
+      }
     } else if (event.kind === 'RUN' || event.kind === 'SUBAGENT') {
-      event.result = 'ok';
-      event.output = output;
+      const launched = event.kind === 'SUBAGENT' && ((result && result.status === 'async_launched') || /launched successfully/i.test(output.slice(0, 200)));
+      event.result = event.kind === 'RUN' ? 'exit 0' : launched ? 'started, see REPORT' : 'done';
+      if (!launched) event.output = output;
     }
   }
 
-  return { events, plan, typed, unknown };
+  function keepPlan(event, text, how) {
+    const last = plans.at(-1);
+    if (last && last.text.trim() === text.trim()) last.how = `${last.how}, ${how}`;
+    else plans.push({ event, text, how, edits: [] });
+  }
+
+  return { events, plans, typed, unknown };
 }
 
 /** The last characters matter in command output (the summary), the first ones in an agent's report. */
@@ -310,6 +367,7 @@ function render(parts, limits) {
       flush();
       const max = e.kind === 'USER' || e.kind === 'MESSAGE' || e.kind === 'ASK' ? limits.user : e.kind === 'RUN' ? limits.run : limits.agent;
       let line = `${e.ref} ${e.kind} ${clip(e.text, max)}`;
+      if (e.effects) line += ` [${clip(e.effects, 500)}]`;
       if (e.result) line += ` → ${clip(e.result, limits.user)}`;
       if (e.output && limits.output) line += ` | ${e.kind === 'SUBAGENT' ? clip(e.output, limits.agent) : tail(e.output, limits.output)}`;
       lines.push(line);
@@ -363,23 +421,47 @@ function build({ session, branch, cwd, maxChars }) {
   if (body.length > maxChars) notes.push(`still over ${maxChars} characters after shortening`);
 
   const head = ['# Session digest', '', ...(notes.length ? notes.map((t) => `- Note: ${t}`) : ['- Complete: nothing was left out but the output of tools.'])];
-  const plan = sessions.map((s) => s.plan).filter(Boolean).at(-1) || null;
-  return { sessions: sessions.length, digest: `${head.join('\n')}\n${body}\n`, plan, notes, sources: Object.fromEntries(parts.map((s) => [s.key, s.file])) };
+  const plans = sessions
+    .flatMap((s) => s.plans)
+    .map((p) => ({ ref: p.event.ref, how: p.how, text: p.text, editedAt: p.edits.map((e) => e.ref) }));
+  return { sessions: sessions.length, digest: `${head.join('\n')}\n${body}\n`, plans, notes, sources: Object.fromEntries(parts.map((s) => [s.key, s.file])) };
 }
 
 function sourcesOf(digest) {
   return JSON.parse(fs.readFileSync(path.join(path.dirname(digest), 'sources.json'), 'utf8'));
 }
 
+const SHOW_LIMIT = 20000;
+
+/** The content of a record, wherever the log keeps it. */
+function contentOf(row) {
+  if (row.type === 'attachment') return row.attachment && row.attachment.type === 'queued_command' ? row.attachment.prompt : '';
+  return row.type === 'user' || row.type === 'assistant' ? (row.message && row.message.content) || '' : '';
+}
+
 function show(ref, digest) {
   const [key, n] = ref.split(':');
   const file = sourcesOf(digest)[key];
-  const line = file && fs.readFileSync(file, 'utf8').split('\n')[Number(n) - 1];
-  if (!line) throw new Error(`no record ${ref}`);
-  const { message } = JSON.parse(line);
-  const content = message && message.content;
-  const blocks = typeof content === 'string' ? [{ type: 'text', text: content }] : content || [];
-  return redact(blocks.map((b) => (b.type === 'text' ? b.text : b.type === 'thinking' ? b.thinking : JSON.stringify(b.input || b.content, null, 1))).join('\n\n')).slice(0, 20000);
+  const { records } = file ? readRecords(file) : { records: [] };
+  const record = records.find((r) => r.n === Number(n));
+  if (!record) throw new Error(`no record ${ref}`);
+  const content = contentOf(record.row);
+  const blocks = typeof content === 'string' ? [{ type: 'text', text: content }] : content;
+  const parts = [];
+  for (const b of blocks) {
+    if (b.type === 'text') parts.push(b.text);
+    else if (b.type === 'thinking') parts.push(b.thinking);
+    else if (b.type === 'tool_result') parts.push(textOf(b.content));
+    else if (b.type === 'tool_use') {
+      parts.push(`${b.name} ${JSON.stringify(b.input, null, 1)}`);
+      for (const { row } of records) {
+        const results = row.type === 'user' && Array.isArray(contentOf(row)) ? contentOf(row) : [];
+        for (const res of results) if (res.type === 'tool_result' && res.tool_use_id === b.id) parts.push(`RESULT${res.is_error ? ' (error)' : ''}\n${textOf(res.content)}`);
+      }
+    }
+  }
+  const text = redact(parts.filter(Boolean).join('\n\n'));
+  return text.length > SHOW_LIMIT ? `${text.slice(0, SHOW_LIMIT)}\n(cut: ${text.length - SHOW_LIMIT} more characters, use --grep)` : text;
 }
 
 function grep(text, digest) {
@@ -387,8 +469,8 @@ function grep(text, digest) {
   const hits = [];
   for (const [key, file] of Object.entries(sourcesOf(digest))) {
     for (const { n, row } of readRecords(file).records) {
-      if (row.type !== 'user' && row.type !== 'assistant') continue;
-      const raw = redact(JSON.stringify((row.message && row.message.content) || ''));
+      const content = contentOf(row);
+      const raw = redact(typeof content === 'string' ? content : JSON.stringify(content));
       const at = raw.toLowerCase().indexOf(needle);
       if (at >= 0) hits.push(`${key}:${n} ${row.type} …${raw.slice(Math.max(0, at - 80), at + needle.length + 120)}…`);
     }
@@ -424,8 +506,8 @@ function main(argv) {
   };
   const digest = write('digest.md', built.digest);
   write('sources.json', JSON.stringify(built.sources, null, 2));
-  const plan = built.plan ? write('plan.md', redact(built.plan)) : null;
-  console.log(JSON.stringify({ digest, plan, sessions: built.sessions, characters: built.digest.length, notes: built.notes }, null, 2));
+  const plans = built.plans.map(({ text, ...about }, i) => ({ file: write(`plan-${i + 1}.md`, redact(text)), ...about }));
+  console.log(JSON.stringify({ digest, plans, sessions: built.sessions, characters: built.digest.length, notes: built.notes }, null, 2));
 }
 
 if (require.main === module) {
