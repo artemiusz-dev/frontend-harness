@@ -39,7 +39,7 @@ hooks to run everywhere.
 
 | Piece | What it does |
 | ----- | ------------ |
-| `/frontend-harness:dod` | Definition-of-Done gate on a diff: `code-reviewer`, `design-qa` (if the change came from Figma), a semantic review by the built-in `/code-review`, then a checklist — lint, build, tests, browser check, role check, commit scoping — and one verdict. Reports only. |
+| `/frontend-harness:dod` | Definition-of-Done gate on a diff: `code-reviewer`, `design-qa` (if the change came from Figma), a semantic review by the built-in `/code-review`, a comparison of the finished work with its plan and session log, then a checklist — lint, build, tests, browser check, role check, commit scoping — and one verdict. Reports only. |
 | `/frontend-harness:pr-review` | Reviews someone else's open GitHub PR and posts line-anchored inline comments plus an overview. Scripts validate every anchor against the real diff; nothing is posted without confirmation. Needs `gh` (authenticated) and Python 3. |
 | `/frontend-harness:plan-feature` | Gathers the ticket, design, related-repo contracts and existing patterns and drafts a plan, has it reviewed by `plan-review`, and presents it for approval through Plan Mode. Planning only. |
 | `/frontend-harness:plan-review` | Reviews a plan before any code is written. `plan-reviewer` checks it against your request and the code, proven defects are fixed in the plan, and a one-screen brief on top shows what will change, what you need to decide and what is assumed. |
@@ -47,6 +47,7 @@ hooks to run everywhere.
 | `/frontend-harness:init` | Sets the project up (see above). |
 | `frontend-harness:code-reviewer` | Read-only agent: runs your linters and typecheck in check-only mode, checks conventions, then hunts for defects that pass CI (access gates, cache and session lifecycle, fail-open defaults, forms with no persistence path, weak tests). |
 | `frontend-harness:plan-reviewer` | Read-only agent behind `plan-review`: starts without the planning conversation and returns proven defects, decisions for the user and the status of each assumption. |
+| `frontend-harness:session-reviewer` | Read-only agent behind step 6 of `dod`: compares the approved plan with the diff and a digest of the local session log, and returns departures you did not agree to, unfinished steps, assumptions and claims without evidence. |
 | `frontend-harness:figma-implementer` | Builds a component from a Figma frame using your design tokens and component library. Needs the `figma` plugin. |
 | `frontend-harness:design-qa` | Compares the rendered component to the frame with measurements. Needs the `figma` and `chrome-devtools-mcp` plugins. |
 
@@ -83,6 +84,9 @@ variables.
 `FRONTEND_HARNESS_NO_AI_ATTRIBUTION`, `FRONTEND_HARNESS_LINT_FIX`,
 `FRONTEND_HARNESS_DOD_BEFORE_COMMIT`, `FRONTEND_HARNESS_VERIFY_DOC_CLAIMS` (each `1`/`0`),
 `FRONTEND_HARNESS_DEV_SERVER_URL`, `FRONTEND_HARNESS_TEMP_DIR`.
+
+The session log stays on your machine apart from what the review agent reads, as any agent reads files.
+`review.sessionReview: false` turns that step off.
 
 Use **check-only** lint commands in `commands.lint`: the reviewer runs them, and a review must not
 rewrite your files.

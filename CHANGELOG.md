@@ -1,5 +1,14 @@
 # Changelog
 
+- `dod` compares finished work with its plan. When every step is done, or a push or PR is requested, the
+  new read-only agent `session-reviewer` checks the approved plan against the diff and the log of the
+  session. The verdict asks about work the user did not agree to and lists what was not done, assumed
+  or claimed without evidence. None of it blocks a commit by itself.
+- `skills/dod/scripts/session_digest.cjs` shortens the local session log for that agent, masks
+  credentials and writes only to a private temp directory. The log format is internal to Claude Code:
+  if it can't be read, the verdict says that the step did not run.
+- New config key `review.sessionReview` (default `true`) turns the step off.
+
 ## 0.6.0 - 2026-12-27
 
 - New skill `plan-review` with a read-only agent `plan-reviewer`: before any code is written, an agent
