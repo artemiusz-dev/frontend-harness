@@ -1,6 +1,6 @@
 ---
 name: dod
-description: Use BEFORE every git commit, whenever the user asks to commit, says they are about to commit, or asks whether a change is ready to commit, push or merge; also before `git push` or `gh pr create` when it hasn't run on the branch's current HEAD. Definition-of-Done gate on a diff — runs the `frontend-harness:code-reviewer` agent, `frontend-harness:design-qa` for Figma-sourced components, a semantic review (the built-in `/code-review` when present, or the plugin's own `frontend-harness:semantic-reviewer`) and a verification checklist (lint, build, tests, browser check, commit scoping), and gives one verdict.
+description: Use BEFORE every git commit, whenever the user asks to commit, says they are about to commit, or asks whether a change is ready to commit, push or merge; also before `git push` or `gh pr create` when it hasn't run on the branch's current HEAD. Definition-of-Done gate on a diff — runs the `frontend-harness:code-reviewer` agent, `frontend-harness:design-qa` for Figma-sourced components, a semantic review (the built-in `/code-review`) and a verification checklist (lint, build, tests, browser check, commit scoping), and gives one verdict.
 ---
 
 # Definition of Done
@@ -11,7 +11,7 @@ Running this skill is the request for its subagents, including when it started o
 
 ## Setup
 
-Read `.claude/frontend-harness.json` and `.claude/frontend-harness.local.json` if they exist, and the project's `CLAUDE.md`. They give the commands to run (`commands.lint`, `typecheck`, `build`, `test`), the dev server URL, the findings-queue path (`paths.knownIssues`), `review.engine` (`auto`, `builtin` or `agent`; default `auto`), `review.effort` (`low`, `medium`, `high`; default `high`; the older name `review.codeReviewEffort` is read as a fallback) and `review.roleCheck`. Anything not configured comes from the `scripts` in `package.json`, run with the repository's own package manager (its `packageManager` field, else its lockfile); if a command can't be found, ask rather than skipping it.
+Read `.claude/frontend-harness.json` and `.claude/frontend-harness.local.json` if they exist, and the project's `CLAUDE.md`. They give the commands to run (`commands.lint`, `typecheck`, `build`, `test`), the dev server URL, the findings-queue path (`paths.knownIssues`), `review.effort` (`low`, `medium`, `high`; default `high`; the older name `review.codeReviewEffort` is read as a fallback) and `review.roleCheck`. Anything not configured comes from the `scripts` in `package.json`, run with the repository's own package manager (its `packageManager` field, else its lockfile); if a command can't be found, ask rather than skipping it.
 
 ## Scope
 
@@ -25,21 +25,13 @@ Once the branch carries commits, or a push or PR creation was requested (includi
 2. **Blocking rule, with a re-review loop.** If it returns "Fix required" (any lint or typecheck error, or a High-severity convention finding), stop here. Report the findings and hold the remaining steps, push and PR creation until they're fixed and re-reviewed: after the fixes land, run the reviewer again scoped to the fix diff, and repeat until the verdict is clean — a fix that adds new behaviour is a new change. A failure in step 6's lint, build or tests is a "Fix required" too, and its fix goes through the same loop; since the reviewer skips the typecheck, re-run the build on each fix diff.
 3. **Design check — ask, don't infer.** Nothing in the diff reliably links a component to a Figma frame, so don't guess from it. Check, in order: (a) this conversation for an earlier Figma reference; (b) if still unclear, ask the user: "did any of these changes implement a Figma design?" If yes, run `frontend-harness:design-qa` against the built component(s) and fold its recommendation (Ship as-is / Fix high-severity / Needs rework) into the verdict. Skip this step when the changes plainly aren't UI.
 4. **Security reminder, not auto-run.** If the diff touches authentication or session handling, API client interceptors, or anything crossing a trust boundary, remind the user that a dedicated security review exists (for example the `security-review` skill, if installed) for a deeper pass. Suggest only; don't invoke it.
-5. **Semantic review.** Pick the engine from `review.engine`:
-   - `builtin` — the built-in `/code-review`. If the command isn't available in this session, say so in the verdict and carry on with the engine below instead of skipping the step.
-   - `agent` — the plugin's own `frontend-harness:semantic-reviewer`.
-   - `auto` (default) — the built-in `/code-review` when it is available, otherwise `frontend-harness:semantic-reviewer`. The step never silently disappears: the verdict names the engine that ran.
+5. **Semantic review** — the built-in `/code-review`. Invoke it via the `Skill` tool by the bare name `code-review` at the effort from config (`high` maps to `high`, `medium` to `medium`, `low` to `low`), against the same scope, **without** `--fix` or `--comment`. It can run in the background: wait for its findings before the verdict. The two flags are left out because applying findings mid-gate would invalidate the verification numbers below, and posting needs a PR that may not exist yet. If the command isn't available in this session, the verdict says the semantic review did not run; the step never silently disappears.
 
-   **Built-in `/code-review`:** invoke it via the `Skill` tool by the bare name `code-review` at the effort from config (`high` maps to `high`, `medium` to `medium`, `low` to `low`), against the same scope, **without** `--fix` or `--comment`. It can run in the background: wait for its findings before the verdict. The two flags are left out because applying findings mid-gate would invalidate the verification numbers below, and posting needs a PR that may not exist yet.
+   Split its output in the verdict by severity:
 
-   **`frontend-harness:semantic-reviewer`:** launch it with the same scope, one subagent per angle, **in parallel in a single message**. The effort picks the angles: `low` → `correctness`; `medium` → `correctness`, `robustness-security`; `high` → all three, including `cleanup`. Pass `model: "sonnet"` on the `cleanup` call; leave `correctness` and `robustness-security` on the session model. Then do one verification pass yourself over what comes back: for every CONFIRMED finding re-read the cited lines and check the scenario is real (a test, a type or a guard it overlooked makes it a false positive: drop it and say so). Duplicates across angles count once.
-
-   Split the output in the verdict by the labels of the engine that ran:
-
-   | Engine | Blocking | Fix suggested but not blocking |
-   | ------ | -------- | ------------------------------ |
-   | `semantic-reviewer` | CONFIRMED from `correctness` or `robustness-security` | PLAUSIBLE, and everything from `cleanup` |
-   | built-in `/code-review` | Important | Nit, Pre-existing |
+   | Blocking | Fix suggested but not blocking |
+   | -------- | ------------------------------ |
+   | Important | Nit, Pre-existing |
 
    - Blocking has the same bar as a High-severity reviewer finding: re-read the cited lines, then send it back through step 2's loop.
    - A built-in finding with no severity label: re-read the cited lines and decide yourself. It blocks only if it is a real bug that this diff adds or makes worse.
@@ -57,10 +49,10 @@ Once the branch carries commits, or a push or PR creation was requested (includi
    - **Findings queue**, if `paths.knownIssues` points at an existing file: a finding the diff fixes was moved out of the queue in the same change, and a finding review deferred (including cleanup findings nobody is fixing now) was added to it. Skip this item when the project has no such file.
    - **AI attribution**, if the project forbids it (its `CLAUDE.md`, or `hooks.noAiAttribution` in the harness config): none in the diff or in any drafted commit message.
    - **Commit scoping** — if the uncommitted diff mixes unrelated concerns, flag it and suggest splitting before committing, rather than reviewing a mixed diff as one unit.
-7. **Consolidated verdict.** Roll up the reviewer, `design-qa` (if run), the semantic review (naming its engine) and the checklist into one top-line verdict: **Ready to commit / Fix required / Fix suggested but not blocking.** Don't just concatenate the sub-reports. Findings that are product decisions rather than defects (fail-open vs fail-closed, a deliberate compromise, behaviour the spec doesn't settle) go to the user via `AskUserQuestion` — neither silently passed nor silently "fixed". If the gate itself cannot run (broken environment, missing tooling), say so and ask the user before any push, since the diff is unverified.
+7. **Consolidated verdict.** Roll up the reviewer, `design-qa` (if run), the semantic review and the checklist into one top-line verdict: **Ready to commit / Fix required / Fix suggested but not blocking.** Don't just concatenate the sub-reports. Findings that are product decisions rather than defects (fail-open vs fail-closed, a deliberate compromise, behaviour the spec doesn't settle) go to the user via `AskUserQuestion` — neither silently passed nor silently "fixed". If the gate itself cannot run (broken environment, missing tooling), say so and ask the user before any push, since the diff is unverified.
 
 ## Non-goals
 
-- Doesn't fix anything itself, which is why step 5 runs the built-in `/code-review` without `--fix` and why `semantic-reviewer` has no write tools.
+- Doesn't fix anything itself, which is why step 5 runs the built-in `/code-review` without `--fix`.
 - Doesn't invoke a post-PR review command; that is the user's own step after the PR exists.
 - Doesn't push or open a PR.

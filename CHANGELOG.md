@@ -1,5 +1,12 @@
 # Changelog
 
+## 0.5.0 - 2026-12-27
+
+- **Removed** the `semantic-reviewer` agent. `dod` runs its semantic review with the built-in
+  `/code-review` only; where that command is not available, the verdict says the step did not run.
+  In a comparison on real pull requests on the same model, `/code-review` found more.
+- `review.engine` is deprecated and ignored. Configs that set it stay valid.
+
 ## 0.4.0 - 2026-12-27
 
 - New hook `dod-before-commit`, on by default: the first `git commit` of a code change that `dod` has
