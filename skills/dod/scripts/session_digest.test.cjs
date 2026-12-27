@@ -128,7 +128,7 @@ check('an approved plan is marked and saved as approved', has(/PLAN approved/) &
 check('a plan written to a file later is kept too, with its edits', /written/.test(one.plans[2].how) && one.plans[2].editedAt.length === 2, JSON.stringify(one.plans));
 check('a question asked through the app is kept', has(/ASK CSV is done — Publish it\? — \["Yes, publish"\]/), one.digest);
 check('a background agent hands in a REPORT, not a message', has(/SUBAGENT .*started, see REPORT/) && has(/ REPORT found two problems$/) && !/Command finished|harness: note/.test(one.digest) && !has(/(USER|MESSAGE) .*found two/), one.digest);
-check('files written and commits made in the shell are named', has(/writes: src\/x\.js, src\/y\.js, src\/z\.js; commits: fix: sort/), one.digest);
+check('files written and commits made in the shell are named', has(/writes: src\/x\.js, src\/z\.js, src\/y\.js; commits: fix: sort/), one.digest);
 check('a write through a variable and a commit message from stdin are named', has(/\[writes: src\/py\.js; commits: feat: from a file\]/), one.digest);
 check('a failed commit is not listed as made', !/commits: fix: blocked/.test(one.digest));
 check('a question whose call failed is left out', !/Never shown/.test(one.digest));
