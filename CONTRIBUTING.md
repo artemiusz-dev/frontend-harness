@@ -6,7 +6,7 @@ One command per clone enables the git hooks in `.githooks` for this clone only:
 
 ```bash
 node scripts/dev-setup.cjs           # --check reports the state without changing anything
-npm test                             # every *.test.cjs under hooks/ and scripts/, no dependencies
+npm test                             # every *.test.cjs under hooks/, scripts/ and skills/
 ```
 
 - `commit-msg`: the subject must be `type(scope): subject`, at most 72 characters. Types: `feat fix docs

@@ -107,6 +107,7 @@
         "engine": { "enum": ["auto", "builtin", "agent"], "description": "Deprecated and ignored since 0.5.0: dod always uses the built-in /code-review." },
         "effort": { "enum": ["low", "medium", "high"], "description": "The effort passed to the built-in /code-review. Default high." },
         "codeReviewEffort": { "enum": ["low", "medium", "high", "xhigh"], "description": "Deprecated: the older name for effort, still read by dod as a fallback." },
+        "sessionReview": { "type": "boolean", "description": "When planned work is finished, dod compares the diff with the approved plan and the local session log. Default true." },
         "roleCheck": { "type": "string", "description": "What dod checks in the browser when a change touches permissions." }
       }
     },

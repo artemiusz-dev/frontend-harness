@@ -1,0 +1,440 @@
+#!/usr/bin/env node
+// Shortens Claude Code session logs to a digest that `session-reviewer` can read.
+//
+//   session_digest.cjs [--session <id>] [--branch <name>] [--out <dir>] [--max-chars <n>]
+//   session_digest.cjs --show s1:240 --digest <file>      one full record behind a digest line
+//   session_digest.cjs --grep <text> --digest <file>      lines of the full logs that contain the text
+//
+// The session defaults to $CLAUDE_CODE_SESSION_ID, which Claude Code sets for shell commands. With
+// --branch, sessions of the same repository that worked on that branch are added, oldest first.
+// Writes digest.md, sources.json and, when a plan was approved in Plan Mode, plan.md to --out (default: a
+// new private directory under the system's temp directory, because logs can hold private code) and
+// prints their paths as JSON.
+//
+// The log format is internal to Claude Code and can change with any release. Unknown records are
+// skipped and counted; when no user message is recognised the script exits with 3 and writes nothing.
+'use strict';
+
+const { execFileSync } = require('node:child_process');
+const fs = require('node:fs');
+const os = require('node:os');
+const path = require('node:path');
+
+const EDIT_TOOLS = new Set(['Edit', 'Write', 'MultiEdit', 'NotebookEdit']);
+const LOOKUP_TOOLS = new Set(['Read', 'Grep', 'Glob', 'LS', 'ToolSearch', 'TodoWrite', 'TaskCreate', 'TaskUpdate', 'TaskList', 'TaskGet']);
+const AGENT_TOOLS = new Set(['Agent', 'Task']);
+const MAX_CHARS = 120000;
+
+const SECRETS = [
+  /-----BEGIN [A-Z ]*PRIVATE KEY-----[\s\S]*?(?:-----END [A-Z ]*PRIVATE KEY-----|$)/g,
+  /\b(?:sk-[\w-]{16,}|gh[pousr]_\w{20,}|github_pat_\w{20,}|glpat-[\w-]{16,}|xox[abposr]-[\w-]{10,}|AKIA[0-9A-Z]{16}|AIza[\w-]{30,}|npm_\w{30,})/g,
+  /\beyJ[\w-]{8,}\.[\w-]{8,}\.[\w-]*/g,
+  /(?<=\bBearer\s)[\w.~+/=-]{12,}/gi,
+  /(?<=:\/\/[^\s:/@]+:)[^\s@/]+(?=@)/g,
+  /(?<=\b[\w-]*(?:password|passwd|secret|token|api_?key|private_?key)["']?\s*[=:]\s*["']?)[^\s"'`,;(){}]{6,}(?![\w(])/gi,
+];
+const redact = (text) => SECRETS.reduce((out, re) => out.replace(re, '[redacted]'), String(text));
+
+function clip(text, max) {
+  const flat = redact(text).replace(/\s+/g, ' ').trim();
+  return flat.length > max ? `${flat.slice(0, max)}…` : flat;
+}
+
+const configDir = () => process.env.CLAUDE_CONFIG_DIR || path.join(os.homedir(), '.claude');
+
+function sessionFiles() {
+  const root = path.join(configDir(), 'projects');
+  if (!fs.existsSync(root)) return [];
+  return fs
+    .readdirSync(root, { withFileTypes: true })
+    .filter((d) => d.isDirectory())
+    .flatMap((d) =>
+      fs
+        .readdirSync(path.join(root, d.name))
+        .filter((f) => f.endsWith('.jsonl'))
+        .map((f) => ({ dir: d.name, id: f.slice(0, -'.jsonl'.length), file: path.join(root, d.name, f) })),
+    );
+}
+
+/** Parsed records with their line numbers. A half-written last line is normal: the log lags the session. */
+function readRecords(file) {
+  const records = [];
+  let broken = 0;
+  fs.readFileSync(file, 'utf8')
+    .split('\n')
+    .forEach((line, i) => {
+      if (!line.trim()) return;
+      try {
+        records.push({ n: i + 1, row: JSON.parse(line) });
+      } catch {
+        broken += 1;
+      }
+    });
+  return { records, broken };
+}
+
+/** Logs of the subagents a session started; they hold the edits and commands those agents made. */
+function subagentLogs(sessionFile) {
+  const dir = path.join(sessionFile.slice(0, -'.jsonl'.length), 'subagents');
+  if (!fs.existsSync(dir)) return [];
+  return fs
+    .readdirSync(dir)
+    .filter((f) => /^agent-.*\.jsonl$/.test(f))
+    .sort()
+    .map((f) => {
+      let meta = {};
+      try {
+        meta = JSON.parse(fs.readFileSync(path.join(dir, f.replace(/\.jsonl$/, '.meta.json')), 'utf8'));
+      } catch {
+        // Older versions write no meta file.
+      }
+      return { file: path.join(dir, f), name: [meta.agentType, meta.description].filter(Boolean).join(': ') || f };
+    });
+}
+
+/** Other sessions of this repository, its worktrees included, that have records on the branch. */
+function sessionsOnBranch(branch, cwd, known) {
+  let roots;
+  try {
+    roots = execFileSync('git', ['worktree', 'list', '--porcelain'], { cwd, encoding: 'utf8', stdio: ['ignore', 'pipe', 'ignore'] })
+      .split('\n')
+      .filter((l) => l.startsWith('worktree '))
+      .map((l) => l.slice('worktree '.length));
+  } catch {
+    return [];
+  }
+  const inRoots = (dir) => typeof dir === 'string' && roots.some((r) => dir === r || dir.startsWith(r + path.sep));
+  const encoded = roots.map((r) => r.replace(/[^A-Za-z0-9]/g, '-').slice(0, 200));
+  return sessionFiles()
+    .filter((s) => !known.has(s.id) && encoded.some((e) => s.dir.startsWith(e)))
+    .filter((s) => {
+      const text = fs.readFileSync(s.file, 'utf8');
+      if (!text.includes(JSON.stringify(branch))) return false;
+      return readRecords(s.file).records.some(({ row }) => row.gitBranch === branch && inRoots(row.cwd));
+    });
+}
+
+const textOf = (content) =>
+  typeof content === 'string'
+    ? content
+    : (Array.isArray(content) ? content : []).filter((b) => b && b.type === 'text').map((b) => b.text || '').join('\n');
+
+// Text that Claude Code puts into user records itself.
+const INJECTED = /^\s*<(?:system-reminder|local-command-(?:stdout|stderr|caveat)|command-(?:message|name|args)|task-notification|bash-(?:stdout|stderr)|ide_\w+)\b/;
+// Text the app delivered: a message from another session, or one from a chat that wraps the user's words.
+const DELIVERED = /^\s*<(?:wake|cross-session-message|agent-message|teammate-message|coordinator-relay)\b/;
+const stripReminders = (text) => text.replace(/<system-reminder>[\s\S]*?<\/system-reminder>/g, '').trim();
+
+/** { kind, text } of a user record: USER for typed words, MESSAGE for delivered ones, null for the rest. */
+function userText(row) {
+  if (row.isMeta || row.isCompactSummary || row.isSidechain) return null;
+  const origin = row.origin && row.origin.kind;
+  if (origin === 'task-notification') return null;
+  const text = commandText(stripReminders(textOf(row.message && row.message.content)));
+  if (!text) return null;
+  const delivered = (origin && origin !== 'human') || row.textNotTyped || row.hostSaysNotTyped || DELIVERED.test(text);
+  return { kind: delivered ? 'MESSAGE' : 'USER', text };
+}
+
+/** Slash and `!` commands as typed; '' for text that Claude Code injected. */
+function commandText(text) {
+  const shell = text.match(/^\s*<bash-input>([\s\S]*?)<\/bash-input>/);
+  if (shell) return `! ${shell[1].trim()}`;
+  const command = text.match(/<command-name>\s*([^<]+?)\s*<\/command-name>/);
+  if (command) {
+    const args = text.match(/<command-args>([\s\S]*?)<\/command-args>/);
+    return `${command[1]} ${args ? args[1] : ''}`.trim();
+  }
+  return INJECTED.test(text) ? '' : text;
+}
+
+const relative = (file, cwd) => (cwd && file.startsWith(cwd + path.sep) ? file.slice(cwd.length + 1) : file);
+
+function patchSize(result) {
+  if (!result || typeof result !== 'object') return '';
+  let added = 0;
+  let removed = 0;
+  for (const hunk of result.structuredPatch || []) {
+    for (const line of hunk.lines || []) {
+      if (line.startsWith('+')) added += 1;
+      else if (line.startsWith('-')) removed += 1;
+    }
+  }
+  if (!added && result.type === 'create') added = String(result.content || '').split('\n').length;
+  return added || removed ? ` +${added} -${removed}` : '';
+}
+
+/**
+ * Log records -> events { ref, kind, text, level }. Level 0 is never dropped, 1 is shortened when the
+ * digest is too long, 2 is dropped first.
+ */
+function toEvents(records, prefix, seen = new Set()) {
+  const events = [];
+  const calls = new Map();
+  const unknown = {};
+  let plan = null;
+  let typed = 0;
+  const queued = new Set();
+  const add = (n, kind, text, level) => {
+    const event = { ref: `${prefix}:${n}`, kind, text, level };
+    events.push(event);
+    return event;
+  };
+
+  for (const { n, row } of records) {
+    const content = row.message && row.message.content;
+    if (row.uuid) {
+      // A fork starts with a copy of its parent's records.
+      if (seen.has(row.uuid)) continue;
+      seen.add(row.uuid);
+    }
+    if (row.type === 'user') {
+      for (const block of Array.isArray(content) ? content : []) {
+        if (!block || block.type !== 'tool_result') continue;
+        const call = calls.get(block.tool_use_id);
+        if (call) finish(call, textOf(block.content), Boolean(block.is_error), row);
+      }
+      if (row.isCompactSummary) add(n, 'COMPACTED', 'the agent went on from a summary of everything above', 0);
+      const said = userText(row);
+      if (said) said.text = said.text.trim();
+      if (said && /^\[Request interrupted by user/.test(said.text)) add(n, 'USER', '(interrupted the agent)', 0);
+      else if (said) {
+        if (said.kind === 'USER' && queued.delete(said.text)) continue;
+        typed += 1;
+        add(n, said.kind, said.text, 0);
+      }
+    } else if (row.type === 'attachment' && row.attachment && row.attachment.type === 'queued_command') {
+      // Sent while the agent was working. Some versions repeat it as a user record.
+      const { prompt, origin } = row.attachment;
+      const text = commandText(stripReminders(textOf(prompt)));
+      if (text && !(origin && origin.kind && origin.kind !== 'human') && !DELIVERED.test(text)) {
+        queued.add(text);
+        typed += 1;
+        add(n, 'USER', text, 0);
+      }
+    } else if (row.type === 'assistant') {
+      for (const block of Array.isArray(content) ? content : []) {
+        if (block.type === 'text' && block.text && block.text.trim()) add(n, 'AGENT', block.text, 1);
+        else if (block.type === 'thinking' && block.thinking && block.thinking.trim()) add(n, 'THINK', block.thinking, 1);
+        else if (block.type === 'tool_use') calls.set(block.id, start(n, block, row.cwd));
+      }
+    } else if (row.message && typeof row.message === 'object') {
+      // Only records that look like part of the conversation: the log has many kinds of bookkeeping.
+      unknown[row.type] = (unknown[row.type] || 0) + 1;
+    }
+  }
+
+  function start(n, block, cwd) {
+    const input = block.input || {};
+    const name = block.name;
+    const file = input.file_path || input.notebook_path;
+    if (EDIT_TOOLS.has(name)) return { name, input, event: add(n, 'EDIT', relative(String(file || '?'), cwd), 0) };
+    if (name === 'AskUserQuestion') {
+      const asked = (input.questions || []).map((q) => q.question).join(' | ');
+      return { name, input, event: add(n, 'ASK', asked, 0) };
+    }
+    if (name === 'ExitPlanMode') return { name, input, event: add(n, 'PLAN', 'presented', 0) };
+    if (AGENT_TOOLS.has(name)) return { name, input, event: add(n, 'SUBAGENT', `${input.subagent_type || ''} ${input.description || ''}`.trim(), 1) };
+    if (name === 'Bash' || name === 'PowerShell') return { name, input, event: add(n, 'RUN', input.command || '', 1) };
+    if (LOOKUP_TOOLS.has(name)) {
+      const what = file ? relative(String(file), cwd) : input.pattern || input.query || '';
+      return { name, input, event: add(n, 'LOOK', `${name} ${what}`.trim(), 2) };
+    }
+    const hint = input.skill || input.url || input.query || input.description || '';
+    return { name, input, event: add(n, 'TOOL', `${name} ${hint}`.trim(), 1) };
+  }
+
+  function finish(call, output, failed, row) {
+    const { event, name } = call;
+    const result = row.toolUseResult;
+    const decision = row.permissionDecision || {};
+    const refused =
+      decision.source === 'user_reject' ||
+      row.toolDenialKind === 'user-rejected' ||
+      (!row.toolDenialKind && failed && /^The user doesn't want to (?:proceed|take this action)/.test(output));
+    if (refused) {
+      event.level = 0;
+      // The user's reason, when they gave one, is only here and not in a message of its own.
+      const reason = output.match(/the user said:\s*([\s\S]+)/i);
+      event.result = `refused by the user${reason ? `: ${reason[1]}` : ''}`;
+    } else if (failed && row.toolDenialKind) {
+      event.result = row.toolDenialKind === 'interrupted' ? 'cut off' : `not allowed (${row.toolDenialKind})`;
+      event.output = output;
+    } else if (name === 'ExitPlanMode' && !failed) {
+      event.text = 'approved';
+      plan = (result && result.plan) || call.input.plan || plan;
+    } else if (name === 'AskUserQuestion') {
+      event.answer = output;
+    } else if (failed) {
+      event.result = 'failed';
+      event.output = output;
+    } else if (EDIT_TOOLS.has(name)) {
+      event.text += patchSize(result);
+    } else if (event.kind === 'RUN' || event.kind === 'SUBAGENT') {
+      event.result = 'ok';
+      event.output = output;
+    }
+  }
+
+  return { events, plan, typed, unknown };
+}
+
+/** The last characters matter in command output (the summary), the first ones in an agent's report. */
+function tail(text, max) {
+  const flat = redact(text).replace(/\s+/g, ' ').trim();
+  return flat.length > max ? `…${flat.slice(-max)}` : flat;
+}
+
+// Each step shortens more. User messages, edits, questions and plan events are always kept.
+const LIMITS = [
+  { user: 4000, agent: 900, run: 300, output: 300, look: true },
+  { user: 3000, agent: 500, run: 200, output: 160, look: false },
+  { user: 2000, agent: 250, run: 140, output: 80, look: false },
+  { user: 1200, agent: 120, run: 90, output: 0, look: false },
+];
+
+function render(parts, limits) {
+  const lines = [];
+  for (const s of parts) {
+    lines.push('', s.heading, '');
+    let looked = [];
+    const flush = () => {
+      if (looked.length) lines.push(`${looked[0].ref} LOOK ${clip(looked.map((e) => e.text).join('; '), 400)}`);
+      looked = [];
+    };
+    for (const e of s.events) {
+      if (e.level === 2 && !e.result) {
+        if (limits.look) looked.push(e);
+        continue;
+      }
+      flush();
+      const max = e.kind === 'USER' || e.kind === 'MESSAGE' || e.kind === 'ASK' ? limits.user : e.kind === 'RUN' ? limits.run : limits.agent;
+      let line = `${e.ref} ${e.kind} ${clip(e.text, max)}`;
+      if (e.result) line += ` → ${clip(e.result, limits.user)}`;
+      if (e.output && limits.output) line += ` | ${e.kind === 'SUBAGENT' ? clip(e.output, limits.agent) : tail(e.output, limits.output)}`;
+      lines.push(line);
+      if (e.answer) lines.push(`${e.ref} ANSWER ${clip(e.answer, limits.user)}`);
+    }
+    flush();
+  }
+  return lines.join('\n');
+}
+
+function build({ session, branch, cwd, maxChars }) {
+  const main = sessionFiles().find((s) => s.id === session);
+  if (!main) throw Object.assign(new Error(`no log for session ${session} under ${configDir()}/projects`), { code: 3 });
+  const files = branch ? [main, ...sessionsOnBranch(branch, cwd, new Set([session]))] : [main];
+
+  const notes = [];
+  const seen = new Set();
+  let sessions = files.map((s) => {
+    const { records, broken } = readRecords(s.file);
+    const times = records.map((r) => r.row.timestamp).filter(Boolean).sort();
+    if (broken > 1) notes.push(`${broken} unreadable lines in session ${s.id}`);
+    return { ...s, ...toEvents(records, 'KEY', seen), from: times[0] || '', period: `${(times[0] || '?').slice(0, 16)} to ${(times.at(-1) || '?').slice(0, 16)}` };
+  });
+  sessions = sessions.filter((s) => s.typed > 0).sort((a, b) => a.from.localeCompare(b.from));
+  if (!sessions.some((s) => s.id === session)) {
+    throw Object.assign(new Error(`no user message recognised in session ${session}: the log format may have changed`), { code: 3 });
+  }
+  const parts = [];
+  sessions.forEach((s, i) => {
+    s.key = `s${i + 1}`;
+    s.heading = `## ${s.key} — session ${s.id}, ${s.period}`;
+    parts.push(s);
+    subagentLogs(s.file).forEach((log, j) => {
+      const key = `${s.key}a${j + 1}`;
+      // What a subagent did, not what it said: its report is already in the session's SUBAGENT line.
+      const events = toEvents(readRecords(log.file).records, key).events.filter((e) => e.kind === 'EDIT' || e.kind === 'RUN');
+      if (events.length) parts.push({ key, file: log.file, events, heading: `### ${key} — subagent of ${s.key}, ${clip(log.name, 120)}` });
+    });
+    for (const e of s.events) e.ref = e.ref.replace('KEY', s.key);
+    const unknown = Object.entries(s.unknown).map(([k, v]) => `${k} (${v})`);
+    if (unknown.length) notes.push(`${s.key} has records of unknown types: ${unknown.join(', ')}`);
+  });
+
+  let body = '';
+  let step = 0;
+  for (; step < LIMITS.length; step += 1) {
+    body = render(parts, LIMITS[step]);
+    if (body.length <= maxChars) break;
+  }
+  if (step > 0) notes.push(`shortened (level ${Math.min(step, LIMITS.length - 1)} of ${LIMITS.length - 1}): long texts are cut and lookups left out`);
+  if (body.length > maxChars) notes.push(`still over ${maxChars} characters after shortening`);
+
+  const head = ['# Session digest', '', ...(notes.length ? notes.map((t) => `- Note: ${t}`) : ['- Complete: nothing was left out but the output of tools.'])];
+  const plan = sessions.map((s) => s.plan).filter(Boolean).at(-1) || null;
+  return { sessions: sessions.length, digest: `${head.join('\n')}\n${body}\n`, plan, notes, sources: Object.fromEntries(parts.map((s) => [s.key, s.file])) };
+}
+
+function sourcesOf(digest) {
+  return JSON.parse(fs.readFileSync(path.join(path.dirname(digest), 'sources.json'), 'utf8'));
+}
+
+function show(ref, digest) {
+  const [key, n] = ref.split(':');
+  const file = sourcesOf(digest)[key];
+  const line = file && fs.readFileSync(file, 'utf8').split('\n')[Number(n) - 1];
+  if (!line) throw new Error(`no record ${ref}`);
+  const { message } = JSON.parse(line);
+  const content = message && message.content;
+  const blocks = typeof content === 'string' ? [{ type: 'text', text: content }] : content || [];
+  return redact(blocks.map((b) => (b.type === 'text' ? b.text : b.type === 'thinking' ? b.thinking : JSON.stringify(b.input || b.content, null, 1))).join('\n\n')).slice(0, 20000);
+}
+
+function grep(text, digest) {
+  const needle = text.toLowerCase();
+  const hits = [];
+  for (const [key, file] of Object.entries(sourcesOf(digest))) {
+    for (const { n, row } of readRecords(file).records) {
+      if (row.type !== 'user' && row.type !== 'assistant') continue;
+      const raw = redact(JSON.stringify((row.message && row.message.content) || ''));
+      const at = raw.toLowerCase().indexOf(needle);
+      if (at >= 0) hits.push(`${key}:${n} ${row.type} …${raw.slice(Math.max(0, at - 80), at + needle.length + 120)}…`);
+    }
+  }
+  return hits.length > 40 ? [...hits.slice(0, 40), `(${hits.length - 40} more)`].join('\n') : hits.join('\n') || 'no match';
+}
+
+function parseArgs(argv) {
+  const args = {};
+  for (let i = 0; i < argv.length; i += 2) {
+    if (!argv[i].startsWith('--') || argv[i + 1] === undefined) throw new Error(`unexpected argument: ${argv[i]}`);
+    args[argv[i].slice(2)] = argv[i + 1];
+  }
+  return args;
+}
+
+function main(argv) {
+  const args = parseArgs(argv);
+  if (args.show || args.grep) {
+    if (!args.digest) throw new Error('--digest is required');
+    console.log(args.show ? show(args.show, args.digest) : grep(args.grep, args.digest));
+    return;
+  }
+  const session = args.session || process.env.CLAUDE_CODE_SESSION_ID;
+  if (!session) throw Object.assign(new Error('no session: pass --session or set CLAUDE_CODE_SESSION_ID'), { code: 3 });
+  const built = build({ session, branch: args.branch, cwd: process.cwd(), maxChars: Number(args['max-chars']) || MAX_CHARS });
+  const out = args.out || fs.mkdtempSync(path.join(os.tmpdir(), 'frontend-harness-session-'));
+  fs.mkdirSync(out, { recursive: true });
+  const write = (name, text) => {
+    const file = path.join(out, name);
+    fs.writeFileSync(file, text, { mode: 0o600 });
+    return file;
+  };
+  const digest = write('digest.md', built.digest);
+  write('sources.json', JSON.stringify(built.sources, null, 2));
+  const plan = built.plan ? write('plan.md', redact(built.plan)) : null;
+  console.log(JSON.stringify({ digest, plan, sessions: built.sessions, characters: built.digest.length, notes: built.notes }, null, 2));
+}
+
+if (require.main === module) {
+  try {
+    main(process.argv.slice(2));
+  } catch (error) {
+    console.error(`session_digest: ${error.message}`);
+    process.exit(error.code === 3 ? 3 : 1);
+  }
+}
+
+module.exports = { build, redact, toEvents };

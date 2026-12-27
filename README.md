@@ -137,7 +137,7 @@ node scripts/dev-setup.cjs   # once per clone: enables the commit-msg and pre-pu
 npm test
 ```
 
-`npm test` runs every `*.test.cjs` under `hooks/` and `scripts/` (no dependencies). The PR-review
+`npm test` runs every `*.test.cjs` under `hooks/`, `scripts/` and `skills/` (no dependencies). The PR-review
 scripts have their own tests, which never contact GitHub:
 
 ```bash

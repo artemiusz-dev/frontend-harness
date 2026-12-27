@@ -34,6 +34,7 @@ const DEFAULTS = {
   review: {
     engine: 'auto',
     effort: 'high',
+    sessionReview: true,
     roleCheck: 'minimum, maximum and an intermediate role',
   },
   design: { tokenSources: [], componentLibrary: '', iconSet: '' },
