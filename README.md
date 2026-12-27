@@ -38,13 +38,12 @@ hooks to run everywhere.
 
 | Piece | What it does |
 | ----- | ------------ |
-| `/frontend-harness:dod` | Definition-of-Done gate on a diff: `code-reviewer`, `design-qa` (if the change came from Figma), a semantic review (`semantic-reviewer`, or the built-in `/code-review` when present), then a checklist — lint, build, tests, browser check, role check, commit scoping — and one verdict. Reports only. |
+| `/frontend-harness:dod` | Definition-of-Done gate on a diff: `code-reviewer`, `design-qa` (if the change came from Figma), a semantic review by the built-in `/code-review`, then a checklist — lint, build, tests, browser check, role check, commit scoping — and one verdict. Reports only. |
 | `/frontend-harness:pr-review` | Reviews someone else's open GitHub PR and posts line-anchored inline comments plus an overview. Scripts validate every anchor against the real diff; nothing is posted without confirmation. Needs `gh` (authenticated) and Python 3. |
 | `/frontend-harness:plan-feature` | Gathers the ticket, design, related-repo contracts and existing patterns and drafts a plan for approval through Plan Mode. Planning only. |
 | `component-conventions` (skill) | Stack-neutral component principles plus the project's own rules from `.claude/docs/component-conventions.md`, which `init` generates for the detected libraries. |
 | `/frontend-harness:init` | Sets the project up (see above). |
 | `frontend-harness:code-reviewer` | Read-only agent: runs your linters and typecheck in check-only mode, checks conventions, then hunts for defects that pass CI (access gates, cache and session lifecycle, fail-open defaults, forms with no persistence path, weak tests). |
-| `frontend-harness:semantic-reviewer` | Read-only agent that reads a diff for one angle (`correctness`, `robustness-security`, `cleanup`); every finding has a failure scenario and a CONFIRMED or PLAUSIBLE label. Used by `dod` step 5; needs no other plugin. |
 | `frontend-harness:figma-implementer` | Builds a component from a Figma frame using your design tokens and component library. Needs the `figma` plugin. |
 | `frontend-harness:design-qa` | Compares the rendered component to the frame with measurements. Needs the `figma` and `chrome-devtools-mcp` plugins. |
 
@@ -71,7 +70,7 @@ variables.
   "devServerUrl": "http://localhost:3000",
   "paths": { "tempDir": ".claude/temp", "knownIssues": ".claude/docs/known-issues.md" },
   "hooks": { "noAiAttribution": true, "lintFix": true, "blockEnvEdit": true },
-  "review": { "engine": "auto", "effort": "high" }
+  "review": { "effort": "high" }
 }
 ```
 
@@ -125,8 +124,8 @@ If you enable `no-ai-attribution`, also stop Claude Code adding its own trailer:
 ## Prerequisites
 
 Node 18+ (hooks), `git`. For `pr-review`: `gh` and Python 3. For the Figma agents: the `figma` and
-`chrome-devtools-mcp` plugins. The built-in `/code-review` is optional: `dod` uses it when present (`review.engine: auto`)
-and otherwise runs the plugin's own `semantic-reviewer`.
+`chrome-devtools-mcp` plugins. The semantic review step of `dod` uses the built-in `/code-review`;
+where it is not available, the verdict says that step did not run.
 
 ## Development
 

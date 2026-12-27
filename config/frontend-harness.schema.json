@@ -104,8 +104,8 @@
       "type": "object",
       "additionalProperties": false,
       "properties": {
-        "engine": { "enum": ["auto", "builtin", "agent"], "description": "Semantic review engine used by dod: auto = built-in /code-review if present, else the plugin's semantic-reviewer; builtin; agent = always semantic-reviewer. Default auto." },
-        "effort": { "enum": ["low", "medium", "high"], "description": "How many review angles run (low: correctness; medium: + robustness-security; high: + cleanup), and the effort passed to the built-in /code-review. Default high." },
+        "engine": { "enum": ["auto", "builtin", "agent"], "description": "Deprecated and ignored since 0.5.0: dod always uses the built-in /code-review." },
+        "effort": { "enum": ["low", "medium", "high"], "description": "The effort passed to the built-in /code-review. Default high." },
         "codeReviewEffort": { "enum": ["low", "medium", "high", "xhigh"], "description": "Deprecated: the older name for effort, still read by dod as a fallback." },
         "roleCheck": { "type": "string", "description": "What dod checks in the browser when a change touches permissions." }
       }

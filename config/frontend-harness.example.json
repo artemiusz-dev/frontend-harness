@@ -60,7 +60,6 @@
     }
   },
   "review": {
-    "engine": "auto",
     "effort": "high",
     "roleCheck": "minimum, maximum and an intermediate role"
   },
