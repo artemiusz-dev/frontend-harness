@@ -30,13 +30,13 @@ The log can hold private code and data. Quote no more than a few words, and neve
 3. **Done differently.** A step carried out in another way than the plan says, with an effect the user would notice or have to maintain.
 4. **Not done.** A step, a requirement or a user's correction that the diff doesn't show. Check the code before you say so.
 5. **Assumptions.** Something the work depends on that the agent took for granted: an API's behaviour, a role, a data format, what the user meant. Look at whether it was later checked, and whether the code or the log contradicts it.
-6. **Claims without evidence.** "Tests pass", "checked in the browser", "nothing else uses it", where the digest has no such command or tool call after the last edit it speaks about, or shows a failure. A digest marked as shortened may lack the line: search the full log with `--grep <text>` first.
+6. **Claims without evidence.** "Tests pass", "checked in the browser", "nothing else uses it", where the digest has no such command or tool call after the last edit it speaks about, or shows a failure. For a lint, test or audit, also compare what it covered with the plan and with its earlier runs: a check that passes after its rules, files or denylist were narrowed is not the check the plan meant. A digest marked as shortened may lack the line: search the full log with `--grep <text>` first.
 
-7. **Side effects outside the diff.** What the session did to the user's machine or accounts and left behind: stopped or broken processes, files in other folders, settings, things published or sent.
+7. **Side effects outside the diff.** What the session did to the user's machine or accounts and left behind: stopped or broken processes, files in other folders, settings, things published or sent. Leave out the expected and harmless.
 
 For every departure, decide whether the user agreed: `agreed` needs a `USER`, `ANSWER` or `PLAN approved` line you can cite. `mentioned` needs a line where the user was told about this very difference; a general summary doesn't count. Otherwise it is `not agreed`.
 
-Put what the user doesn't know yet first. Findings they were already told about get one line together, and anything with no consequence for them is left out.
+Put what the user doesn't know yet first. Findings they were already told about get one line together and are not repeated in another section, and anything with no consequence for them is left out.
 
 Detours that left no trace in the result (a failed attempt, a reverted edit) are worth a line only if they explain a finding. Don't report code defects, style, or how the user wrote their requests. If the work followed the plan, say so in one line; that is a useful result.
 

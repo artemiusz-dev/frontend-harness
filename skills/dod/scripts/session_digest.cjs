@@ -157,26 +157,50 @@ function commandText(text) {
 
 const relative = (file, cwd) => (cwd && file.startsWith(cwd + path.sep) ? file.slice(cwd.length + 1) : file);
 
-/** What a shell command visibly writes and commits. A hint for the reader, not a complete list. */
+/**
+ * Files a shell command visibly writes and the subjects of its commits. A hint for the reader, not a
+ * complete list: a path that is computed can't be seen.
+ */
 function shellEffects(command) {
   const files = new Set();
-  const collect = (re) => {
-    for (const m of command.matchAll(re)) files.add(m[1]);
+  const collect = (text, re) => {
+    for (const m of text.matchAll(re)) files.add(m[1]);
   };
-  collect(/(?<![0-9&<>=-])>{1,2}\s*["']?([\w./~-]*[\w-]\.[\w-]+|[\w./~-]+\/[\w.-]+)/g);
-  collect(/\btee\s+(?:-a\s+)?["']?([\w./~-]+)/g);
-  collect(/\bopen\(\s*["']([^"']+)["']\s*,\s*["'][wa]/g);
-  collect(/\bPath\(\s*["']([^"']+)["']\s*\)\.write_/g);
-  collect(/\bwriteFileSync\(\s*["'`]([^"'`]+)/g);
-  for (const m of command.matchAll(/\b(?:sed\s+(?:-\w+\s+)*-i|perl\s+-\w*i|git\s+(?:mv|rm)|rm|mv)\b([^\n;|&]*)/g)) {
-    for (const word of m[1].match(/(?<=\s)[\w./~-]+\.\w+(?=\s|$)/g) || []) files.add(word);
+  // `>` inside a heredoc or a quoted string is not a redirect.
+  const shell = command
+    .replace(/<<-?\s*(['"]?)(\w+)\1([^\n]*)\n(?:[\s\S]*?\n)?\s*\2(?=\s|$)/g, '$3')
+    .replace(/'[^']*'|"[^"]*"/g, (quoted) => (/[\s>]/.test(quoted) ? "''" : quoted));
+  collect(shell, /(?<![0-9&<>=-])>{1,2}\s*["']?([\w./~${}-]*[\w}]\.[\w-]+|[\w./~${}-]+\/[\w.-]+)/g);
+  collect(shell, /\btee\s+(?:-a\s+)?["']?([\w./~${}-]+)/g);
+  for (const m of shell.matchAll(/\b(?:sed\s+(?:-\w+\s+)*-i|perl\s+-\w*i|git\s+(?:mv|rm)|rm|mv)\b([^\n;|&]*)/g)) {
+    for (const word of m[1].match(/(?<=\s)[\w./~${}-]+\.\w+(?=\s|$)/g) || []) files.add(word);
   }
-  const written = [...files].filter((f) => !f.startsWith('/dev/'));
+  // Python and Node one-off scripts.
+  collect(command, /\bopen\(\s*["']([^"']+)["']\s*,\s*["'][wa]/g);
+  collect(command, /\bPath\(\s*["']([^"']+)["']\s*\)\.write_/g);
+  collect(command, /\bwriteFileSync\(\s*["'`]([^"'`]+)/g);
+  if (/\bopen\(\s*\w+\s*,\s*["'][wa]|\b\w+\.write_(?:text|bytes)\(|\bwriteFileSync\(\s*\w+\s*,/.test(command)) {
+    collect(command, /\b\w+\s*=\s*(?:\w+\.)?(?:Path\(\s*)?["']([\w./~-]+\.\w+)["']/g);
+    collect(command, /\b(?:sub|edit|replace_in|patch)\(\s*["']([\w./~-]+\.\w+)["']/g);
+  }
   const commits = [];
   if (/\bgit\b[^\n;|&]*\bcommit\b/.test(command)) {
-    for (const m of command.matchAll(/\bcommit\b[^\n]*?-\w*m\s*(?:"\$\(cat <<-?\s*['"]?\w+['"]?\s*\n([^\n]+)|"([^"\n]+)|'([^'\n]+))/g)) commits.push(m[1] || m[2] || m[3]);
+    const subject = /\bcommit\b[^\n]*?(?:-\w*m\s*(?:"\$\(cat <<-?\s*['"]?\w+['"]?\s*\n([^\n]+)|"([^"\n]+)|'([^'\n]+))|(?:-F|--file)[ =]?-[^\n]*<<-?\s*['"]?\w+['"]?[^\n]*\n([^\n]+))/g;
+    for (const m of command.matchAll(subject)) commits.push(m[1] || m[2] || m[3] || m[4]);
   }
-  return [written.length ? `writes: ${written.join(', ')}` : '', commits.length ? `commits: ${commits.join(' / ')}` : ''].filter(Boolean).join('; ');
+  return { files: [...files].filter((f) => !f.startsWith('/dev/') && !/^[\d.]+$/.test(f)), commits };
+}
+
+/** Subjects git printed for the commits it made: `[branch 1a2b3c4] subject`. */
+const madeCommits = (output) => [...output.matchAll(/^\[[^\]\n]+ [0-9a-f]{7,}\] (.+)$/gm)].map((m) => m[1]);
+
+/** The report inside a background agent's or command's message, or '' when it holds none. */
+function reportText(raw) {
+  const agent = raw.match(/<agent-message\b[^>]*>([\s\S]*?)(?:<\/agent-message>|$)/);
+  const body = agent ? agent[1] : (raw.match(/<result>([\s\S]*?)(?:<\/result>|$)/) || [])[1];
+  if (body) return body.replace(/^[\s\S]{0,1500}?The report follows:\s*/, '').replace(/\[harness:[^\]]*\]/g, '').trim();
+  const summary = (raw.match(/<summary>([\s\S]*?)<\/summary>/) || [])[1] || '';
+  return /fail|error|exit code [1-9]|killed|stopped/i.test(summary) ? summary : '';
 }
 
 function patchSize(result) {
@@ -224,9 +248,10 @@ function toEvents(records, prefix, seen = new Set()) {
         if (call) finish(call, textOf(block.content), Boolean(block.is_error), row);
       }
       const raw = row.isCompactSummary || row.isSidechain ? '' : textOf(content);
-      if ((row.origin && row.origin.kind === 'task-notification') || /^\s*<(?:task-notification|agent-message)\b/.test(raw)) {
+      if ((row.origin && row.origin.kind === 'task-notification') || /^\s*(?:Another Claude session sent a message[^\n]*\n\s*)?<(?:task-notification|agent-message)\b/.test(raw)) {
         // How a background agent or command hands in its result.
-        add(n, 'REPORT', stripReminders(raw).replace(/<[^>]+>/g, ' '), 1);
+        const report = reportText(raw);
+        if (report) add(n, 'REPORT', report, 1);
         continue;
       }
       if (row.isCompactSummary) add(n, 'COMPACTED', 'the agent went on from a summary of everything above', 0);
@@ -272,7 +297,7 @@ function toEvents(records, prefix, seen = new Set()) {
     if (AGENT_TOOLS.has(name)) return { name, input, event: add(n, 'SUBAGENT', `${input.subagent_type || ''} ${input.description || ''}`.trim(), 1) };
     if (name === 'Bash' || name === 'PowerShell') {
       const event = add(n, 'RUN', input.command || '', 1);
-      event.effects = shellEffects(input.command || '');
+      event.shell = shellEffects(input.command || '');
       return { name, input, event };
     }
     if (SPEAKING_TOOL.test(name)) {
@@ -290,6 +315,11 @@ function toEvents(records, prefix, seen = new Set()) {
 
   function finish(call, output, failed, row) {
     const { event, name } = call;
+    if (event.shell) {
+      const made = madeCommits(output);
+      if (made.length || failed) event.shell.commits = made;
+      if (!failed && plans.length && event.shell.files.some((f) => PLAN_FILE.test(f))) plans.at(-1).edits.push(event);
+    }
     const result = row.toolUseResult;
     const decision = row.permissionDecision || {};
     const refused =
@@ -301,6 +331,7 @@ function toEvents(records, prefix, seen = new Set()) {
       // The user's reason, when they gave one, is only here and not in a message of its own.
       const reason = output.match(/the user said:\s*([\s\S]+)/i);
       event.result = `refused by the user${reason ? `: ${reason[1]}` : ''}`;
+      if (name === 'ExitPlanMode' && call.input.plan) keepPlan(event, call.input.plan, 'refused by the user');
     } else if (failed && row.toolDenialKind) {
       event.result = row.toolDenialKind === 'interrupted' ? 'cut off' : `not allowed (${row.toolDenialKind})`;
       event.output = output;
@@ -311,6 +342,8 @@ function toEvents(records, prefix, seen = new Set()) {
     } else if (name === 'AskUserQuestion') {
       event.answer = output;
     } else if (failed) {
+      // The user never saw a question whose call failed.
+      event.unseen = event.kind === 'ASK';
       event.result = 'failed';
       event.output = output;
     } else if (EDIT_TOOLS.has(name)) {
@@ -360,6 +393,7 @@ function render(parts, limits) {
       looked = [];
     };
     for (const e of s.events) {
+      if (e.unseen) continue;
       if (e.level === 2 && !e.result) {
         if (limits.look) looked.push(e);
         continue;
@@ -367,7 +401,9 @@ function render(parts, limits) {
       flush();
       const max = e.kind === 'USER' || e.kind === 'MESSAGE' || e.kind === 'ASK' ? limits.user : e.kind === 'RUN' ? limits.run : limits.agent;
       let line = `${e.ref} ${e.kind} ${clip(e.text, max)}`;
-      if (e.effects) line += ` [${clip(e.effects, 500)}]`;
+      const { files = [], commits = [] } = e.shell || {};
+      const effects = [files.length && `writes: ${files.join(', ')}`, commits.length && `commits: ${commits.join(' / ')}`].filter(Boolean);
+      if (effects.length) line += ` [${clip(effects.join('; '), 500)}]`;
       if (e.result) line += ` → ${clip(e.result, limits.user)}`;
       if (e.output && limits.output) line += ` | ${e.kind === 'SUBAGENT' ? clip(e.output, limits.agent) : tail(e.output, limits.output)}`;
       lines.push(line);
