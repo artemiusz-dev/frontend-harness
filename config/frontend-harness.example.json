@@ -61,6 +61,7 @@
   },
   "review": {
     "effort": "high",
+    "sessionReview": true,
     "roleCheck": "minimum, maximum and an intermediate role"
   },
   "design": {
