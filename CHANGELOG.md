@@ -1,5 +1,13 @@
 # Changelog
 
+## 0.7.1 - 2026-12-28
+
+- `dod` writes its verdict before a commit, push or PR, not after it.
+- A session review finding about what a file says is checked in that file. Commits and the gate are no longer listed as not done.
+- `plan-review` replaces a corrected value everywhere in the plan and writes the headings of the brief in the user's language.
+
+- 
+
 ## 0.7.0 - 2026-12-27
 
 - `dod` compares finished work with its plan. When every step is done, or a push or PR is requested, the

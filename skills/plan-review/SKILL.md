@@ -21,14 +21,14 @@ Running this skill is the request for its subagent. Reviewing the plan yourself 
    - **Not proven** → drop it, or keep it as an unverified assumption.
    - **Never settle a decision silently**, even when the answer looks obvious. The plan keeps a working choice, and the brief shows it.
    - An unverified assumption you can check now with a read-only look: check it.
-5. **Write the brief** at the top of the plan file (format below) and make the details agree with it. A brief from an earlier run is replaced, not stacked.
+5. **Write the brief** at the top of the plan file (format below) and make the details agree with it: for every value, name or choice the review changed, search the whole file for the old one, including examples, assumptions and verification. A brief from an earlier run is replaced, not stacked.
 6. **Hand it over.** Called from `plan-feature`, return to its next step. In Plan Mode, call `ExitPlanMode`, unless the user asked only for an opinion. Otherwise show the brief in your reply with the path of the file.
 
 One pass is enough. Launch the agent again only if the fixes changed the approach, not merely a step.
 
 ## The brief
 
-In the language the user writes in, about 25 lines at most. No file paths, function names or layers unless the user used them: say what a person will see change. Leave out a section that has nothing in it, except **Decide**.
+In the language the user writes in, headings included, about 25 lines at most. No file paths, function names or layers unless the user used them: say what a person will see change. Leave out a section that has nothing in it, except **Decide**.
 
 ```markdown
 ## Brief
