@@ -1,9 +1,10 @@
 # frontend-harness
 
 A [Claude Code](https://claude.com/claude-code) plugin for JavaScript/TypeScript frontend projects:
-a pre-commit review gate, a reviewer for other people's pull requests, Figma implementation and QA
-agents, and a few safety hooks. It is stack-neutral — project specifics (commands, dev server URL,
-design token locations) come from your `package.json` and an optional config file.
+a pre-commit review gate, a review of plans before any code is written, a reviewer for other people's
+pull requests, Figma implementation and QA agents, and a few safety hooks. It is stack-neutral —
+project specifics (commands, dev server URL, design token locations) come from your `package.json`
+and an optional config file.
 
 Claude Code only. Current version and changes: [CHANGELOG.md](CHANGELOG.md).
 
@@ -40,10 +41,12 @@ hooks to run everywhere.
 | ----- | ------------ |
 | `/frontend-harness:dod` | Definition-of-Done gate on a diff: `code-reviewer`, `design-qa` (if the change came from Figma), a semantic review by the built-in `/code-review`, then a checklist — lint, build, tests, browser check, role check, commit scoping — and one verdict. Reports only. |
 | `/frontend-harness:pr-review` | Reviews someone else's open GitHub PR and posts line-anchored inline comments plus an overview. Scripts validate every anchor against the real diff; nothing is posted without confirmation. Needs `gh` (authenticated) and Python 3. |
-| `/frontend-harness:plan-feature` | Gathers the ticket, design, related-repo contracts and existing patterns and drafts a plan for approval through Plan Mode. Planning only. |
+| `/frontend-harness:plan-feature` | Gathers the ticket, design, related-repo contracts and existing patterns and drafts a plan, has it reviewed by `plan-review`, and presents it for approval through Plan Mode. Planning only. |
+| `/frontend-harness:plan-review` | Reviews a plan before any code is written. `plan-reviewer` checks it against your request and the code, proven defects are fixed in the plan, and a one-screen brief on top shows what will change, what you need to decide and what is assumed. |
 | `component-conventions` (skill) | Stack-neutral component principles plus the project's own rules from `.claude/docs/component-conventions.md`, which `init` generates for the detected libraries. |
 | `/frontend-harness:init` | Sets the project up (see above). |
 | `frontend-harness:code-reviewer` | Read-only agent: runs your linters and typecheck in check-only mode, checks conventions, then hunts for defects that pass CI (access gates, cache and session lifecycle, fail-open defaults, forms with no persistence path, weak tests). |
+| `frontend-harness:plan-reviewer` | Read-only agent behind `plan-review`: starts without the planning conversation and returns proven defects, decisions for the user and the status of each assumption. |
 | `frontend-harness:figma-implementer` | Builds a component from a Figma frame using your design tokens and component library. Needs the `figma` plugin. |
 | `frontend-harness:design-qa` | Compares the rendered component to the frame with measurements. Needs the `figma` and `chrome-devtools-mcp` plugins. |
 

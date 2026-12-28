@@ -1,5 +1,13 @@
 # Changelog
 
+## 0.6.0 - 2026-12-27
+
+- New skill `plan-review` with a read-only agent `plan-reviewer`: before any code is written, an agent
+  that has not seen the planning conversation checks the plan against the request and the repository.
+  Defects the code proves are fixed in the plan; everything else is put to the user in a one-screen
+  brief at the top of the plan (goal, changes, decisions, unverified assumptions, what was fixed).
+- `plan-feature` runs that review before it presents the plan, and quotes the original request in it.
+
 ## 0.5.0 - 2026-12-27
 
 - **Removed** the `semantic-reviewer` agent. `dod` runs its semantic review with the built-in
