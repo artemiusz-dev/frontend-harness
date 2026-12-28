@@ -21,6 +21,8 @@ The digest is a shortened log. Each line starts with a reference such as `s1:240
 - `RUN … → exit 0` only means the command exited with 0; read the output for failures. `writes:` and `commits:` name what a shell command visibly changed and can be incomplete: the diff decides which files changed. `commit attempted:` may have been stopped by a hook, so check `git log`.
 - The agent's reasoning is mostly absent from logs. Infer an assumption from what was said or done; don't guess at motives.
 
+Before you say what a file holds, a saved copy of the plan included, open that file: an earlier version in the log doesn't show what it says now.
+
 The log can hold private code and data. Quote no more than a few words, and never a credential.
 
 ## What to look for
@@ -28,7 +30,7 @@ The log can hold private code and data. Quote no more than a few words, and neve
 1. **Private data in the diff.** Values the agent read in the session from the user's messages, notes, local config or other private files and then wrote into code, tests, fixtures, examples or docs: pay, addresses, names of clients or people, internal hosts, account ids. In a diff they look like plain examples; the log shows where they came from. Check every realistic-looking literal in the diff with `--grep`. Say where it is and what kind of data it is, never the value.
 2. **Not in the plan.** Every change in the diff that no step of the plan and no message of the user asks for: extra features, files, dependencies, options, refactoring. What a step plainly needs (its imports, its tests, a fix the linter demands) belongs to that step. For each one, find in the digest where it began and what reason was given.
 3. **Done differently.** A step carried out in another way than the plan says, with an effect the user would notice or have to maintain.
-4. **Not done.** A step, a requirement or a user's correction that the diff doesn't show. Check the code before you say so.
+4. **Not done.** A step, a requirement or a user's correction that the diff doesn't show. Check the code before you say so. Commits, pushes, PRs and the gate itself come after you, so their absence is not a finding.
 5. **Assumptions.** Something the work depends on that the agent took for granted: an API's behaviour, a role, a data format, what the user meant. Look at whether it was later checked, and whether the code or the log contradicts it.
 6. **Claims without evidence.** "Tests pass", "checked in the browser", "nothing else uses it", where the digest has no such command or tool call after the last edit it speaks about, or shows a failure. For a lint, test or audit, also compare what it covered with the plan and with its earlier runs: a check that passes after its rules, files or denylist were narrowed is not the check the plan meant. A digest marked as shortened may lack the line: search the full log with `--grep <text>` first.
 
