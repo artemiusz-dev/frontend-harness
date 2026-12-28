@@ -61,54 +61,25 @@ jobs:
       - uses: actions/checkout@v7
         with:
           fetch-depth: 0
-          fetch-tags: true
-      - uses: actions/setup-node@v7
-        with:
-          node-version: '24'
-      - run: node scripts/release.cjs --check-pr "${{ github.event.pull_request.base.sha }}"
+      - uses: artemiusz-dev/release-kit@v1.0.1
 
   release:
-    # On main, once every check is green: tag the plugin.json version if it is new, and publish a
-    # GitHub release with its CHANGELOG section. A tag pushed with GITHUB_TOKEN starts no workflow,
-    # so the checks the `tag` job does run here before tagging.
+    # On main, once every check is green: tag the version if it is new and publish a GitHub release.
     if: github.event_name == 'push' && github.ref == 'refs/heads/main'
     needs: [test, plugin, secrets]
     runs-on: ubuntu-24.04
     permissions:
       contents: write
-    concurrency:
-      group: release
-      cancel-in-progress: false
     steps:
       - uses: actions/checkout@v7
         with:
           fetch-depth: 0
-          fetch-tags: true
-      - uses: actions/setup-node@v7
-        with:
-          node-version: '24'
-      - name: Tag the version
-        id: tag
-        run: |
-          git config user.name 'github-actions[bot]'
-          git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
-          node scripts/release.cjs --auto-tag --push --github-output "$GITHUB_OUTPUT"
-      - name: Publish the GitHub release
-        if: steps.tag.outputs.tag != ''
-        env:
-          GH_TOKEN: ${{ github.token }}
-          TAG: ${{ steps.tag.outputs.tag }}
-        run: |
-          node scripts/release.cjs --notes "${TAG#v}" > "$RUNNER_TEMP/notes.md"
-          gh release create "$TAG" --verify-tag --title "$TAG" --notes-file "$RUNNER_TEMP/notes.md"
+      - uses: artemiusz-dev/release-kit@v1.0.1
 
   tag:
-    # A v* tag pushed by hand must match plugin.json and package.json and have a CHANGELOG section.
+    # A v* tag pushed by hand must match the version and have a CHANGELOG section.
     if: startsWith(github.ref, 'refs/tags/v')
     runs-on: ubuntu-24.04
     steps:
       - uses: actions/checkout@v7
-      - uses: actions/setup-node@v7
-        with:
-          node-version: '24'
-      - run: node scripts/release.cjs --verify-tag "$GITHUB_REF_NAME"
+      - uses: artemiusz-dev/release-kit@v1.0.1
