@@ -1,19 +1,23 @@
 #!/usr/bin/env node
-// Cut a release: version bump, release commit and annotated tag (Node standard library only).
+// Versions and tags for this plugin (Node standard library only).
 //
-//   node scripts/release.cjs 0.4.0                 release this version
-//   node scripts/release.cjs --bump patch          next patch/minor/major from plugin.json
-//   node scripts/release.cjs 0.4.0 --push          also push main and the tag to origin
-//   node scripts/release.cjs --check-tag           every released version up to plugin.json's has a tag,
-//                                                  and the current one is an ancestor of HEAD
-//   node scripts/release.cjs --verify-tag v0.4.0   CI: tag == plugin.json == package.json, CHANGELOG has it
+// Normal flow: a pull request that changes what the plugin ships bumps the version itself, and the
+// tag follows on its own when it reaches main.
 //
-// Flow: write the `## X.Y.Z - YYYY-MM-DD` section in CHANGELOG.md and commit it with the work. This
-// script refuses to run unless the tree is clean, the branch is main, the tag does not exist yet, the
-// version is greater than the current one and the CHANGELOG section exists. It runs `npm test`
-// (skip with --no-gates, for tests only), writes the version into .claude-plugin/plugin.json and
-// package.json, commits `chore(release): vX.Y.Z` and creates an annotated tag. Nothing is pushed
-// unless --push is given; --push sends main and the tag in one command so a tag is never left behind.
+//   node scripts/release.cjs --prepare minor       on any branch: write the next patch/minor/major (or an
+//                                                  explicit X.Y.Z) into plugin.json and package.json and
+//                                                  add its `## X.Y.Z - YYYY-MM-DD` heading to CHANGELOG.md
+//   node scripts/release.cjs --check-pr <base>     CI on a PR: a change to shipped files needs a greater
+//                                                  version, synced manifests and a CHANGELOG section
+//   node scripts/release.cjs --auto-tag --push     CI on main: tag the plugin.json version if it has no
+//                                                  tag yet (annotated, on HEAD) and push the tag
+//   node scripts/release.cjs --notes 0.4.0         print that version's CHANGELOG section (release notes)
+//   node scripts/release.cjs --verify-tag v0.4.0   tag == plugin.json == package.json, CHANGELOG has it
+//   node scripts/release.cjs --check-tag           every released version up to plugin.json's has a tag
+//
+// Manual fallback on main, without a pull request: `node scripts/release.cjs --bump patch [--push]`
+// checks a clean tree, main, a new greater version and its CHANGELOG section, runs `npm test` (skip
+// with --no-gates, for tests only), writes both manifests, commits `chore(release): vX.Y.Z` and tags.
 'use strict';
 
 const { spawnSync } = require('node:child_process');
@@ -69,6 +73,107 @@ function bumped(version, part) {
 function changelogVersions(repo) {
   const text = fs.readFileSync(path.join(repo, 'CHANGELOG.md'), 'utf8');
   return [...text.matchAll(SECTION)].map((m) => m[1]);
+}
+
+// What the plugin installs for its users. Tests, fixtures, evals, CI and docs do not need a release.
+const SHIPPED = /^(agents|skills|hooks|templates|config|\.claude-plugin)\//;
+const NOT_SHIPPED = /(\.test\.cjs$|(^|\/)test_[^/]*\.py$|(^|\/)fixtures\/)/;
+const isShipped = (file) => SHIPPED.test(file) && !NOT_SHIPPED.test(file);
+
+function versionAt(repo, rev) {
+  const r = git(repo, ['show', `${rev}:.claude-plugin/plugin.json`], { check: false });
+  if (!r.ok) throw new ReleaseError(`cannot read plugin.json at ${rev}`);
+  return JSON.parse(r.out).version;
+}
+
+function changelogSection(repo, version) {
+  const text = fs.readFileSync(path.join(repo, 'CHANGELOG.md'), 'utf8');
+  const lines = text.split('\n');
+  const start = lines.findIndex((l) => new RegExp(`^## ${version.replace(/\./g, '\\.')} - `).test(l));
+  if (start < 0) throw new ReleaseError(`CHANGELOG.md has no '## ${version} - YYYY-MM-DD' section`);
+  let end = lines.findIndex((l, i) => i > start && l.startsWith('## '));
+  if (end < 0) end = lines.length;
+  return lines.slice(start + 1, end).join('\n').trim();
+}
+
+function today() {
+  return new Date().toISOString().slice(0, 10);
+}
+
+function writeVersion(repo, version) {
+  for (const file of manifests(repo)) {
+    const text = fs.readFileSync(file, 'utf8');
+    fs.writeFileSync(file, text.replace(VERSION_LINE, `$1${version}$3`));
+  }
+}
+
+function prepare(repo, target) {
+  checkSynced(repo);
+  const current = currentVersion(repo);
+  const version = SEMVER.test(target) ? target : bumped(current, target);
+  if (compare(version, current) <= 0) {
+    throw new ReleaseError(`${version} is not greater than the current version ${current}`);
+  }
+  writeVersion(repo, version);
+  const file = path.join(repo, 'CHANGELOG.md');
+  if (!changelogVersions(repo).includes(version)) {
+    const text = fs.readFileSync(file, 'utf8');
+    const heading = `## ${version} - ${today()}\n\n- \n\n`;
+    const at = text.search(/^## /m);
+    fs.writeFileSync(file, at < 0 ? `${text.trimEnd()}\n\n${heading}` : text.slice(0, at) + heading + text.slice(at));
+    console.log(`release: ${current} -> ${version}; describe the change under '## ${version}' in CHANGELOG.md`);
+  } else {
+    console.log(`release: ${current} -> ${version}; CHANGELOG.md already has its section`);
+  }
+}
+
+// Returns a one-line verdict; throws when the PR must not merge as it is.
+function checkPr(repo, base) {
+  checkSynced(repo);
+  const before = versionAt(repo, base);
+  const after = currentVersion(repo);
+  const changed = git(repo, ['diff', '--name-only', `${base}...HEAD`]).out.split('\n').filter(Boolean);
+  const shipped = changed.filter(isShipped);
+  if (after === before) {
+    if (shipped.length) {
+      throw new ReleaseError(
+        `shipped files changed but the version is still ${before}: ${shipped.slice(0, 5).join(', ')}` +
+          `${shipped.length > 5 ? ', ...' : ''}. Run \`node scripts/release.cjs --prepare patch|minor|major\`, ` +
+          `describe the change in CHANGELOG.md and commit both`,
+      );
+    }
+    return `no shipped files changed; version stays ${before}, no release`;
+  }
+  if (compare(after, before) <= 0) throw new ReleaseError(`version ${after} is not greater than ${before} on the base`);
+  if (tagExists(repo, `v${after}`)) {
+    throw new ReleaseError(`tag v${after} already exists: another change released it. Bump again with --prepare`);
+  }
+  if (!changelogVersions(repo).includes(after)) {
+    throw new ReleaseError(`CHANGELOG.md has no '## ${after} - YYYY-MM-DD' section`);
+  }
+  return `${before} -> ${after}; v${after} is tagged when this reaches main`;
+}
+
+// Tags HEAD with the plugin.json version unless that tag exists. Returns the new tag or null.
+function autoTag(repo, { push }) {
+  const version = currentVersion(repo);
+  const tag = `v${version}`;
+  if (tagExists(repo, tag)) {
+    const shipped = git(repo, ['diff', '--name-only', tag, 'HEAD']).out.split('\n').filter(isShipped);
+    if (shipped.length) {
+      console.log(`::warning::shipped files changed since ${tag} without a version bump: ${shipped.slice(0, 5).join(', ')}`);
+    }
+    console.log(`release: ${tag} already exists, nothing to tag`);
+    return null;
+  }
+  verifyTag(repo, tag);
+  git(repo, ['tag', '-a', tag, '-m', `frontend-harness ${version}`]);
+  console.log(`release: tagged HEAD as ${tag}`);
+  if (push) {
+    git(repo, ['push', 'origin', tag]);
+    console.log(`release: pushed ${tag}`);
+  }
+  return tag;
 }
 
 const tagExists = (repo, tag) => git(repo, ['tag', '-l', tag], { check: false }).out !== '';
@@ -128,11 +233,8 @@ function release(repo, version, { runGates, push, allowBranch }) {
     throw new ReleaseError(`CHANGELOG.md needs a '## ${version} - YYYY-MM-DD' section first`);
   }
   if (runGates) gates(repo);
-  for (const file of manifests(repo)) {
-    const text = fs.readFileSync(file, 'utf8');
-    fs.writeFileSync(file, text.replace(VERSION_LINE, `$1${version}$3`));
-    git(repo, ['add', path.relative(repo, file)]);
-  }
+  writeVersion(repo, version);
+  for (const file of manifests(repo)) git(repo, ['add', path.relative(repo, file)]);
   git(repo, ['commit', '-q', '-m', `chore(release): ${tag}`]);
   git(repo, ['tag', '-a', tag, '-m', `frontend-harness ${version}`]);
   console.log(`release: committed and tagged ${tag} (not pushed)`);
@@ -148,7 +250,9 @@ function parseArgs(argv) {
   const a = { flags: new Set(), positional: [] };
   for (let i = 0; i < argv.length; i++) {
     const arg = argv[i];
-    if (arg === '--bump' || arg === '--verify-tag' || arg === '--repo') a[arg.slice(2)] = argv[++i];
+    if (['--bump', '--verify-tag', '--repo', '--prepare', '--check-pr', '--notes', '--github-output'].includes(arg)) {
+      a[arg.slice(2)] = argv[++i];
+    }
     else if (arg.startsWith('--')) a.flags.add(arg.slice(2));
     else a.positional.push(arg);
   }
@@ -158,14 +262,31 @@ function parseArgs(argv) {
 function main(argv) {
   const a = parseArgs(argv);
   const repo = path.resolve(a.repo || path.join(__dirname, '..'));
-  const known = new Set(['push', 'no-gates', 'allow-branch', 'check-tag', 'help']);
+  const known = new Set(['push', 'no-gates', 'allow-branch', 'check-tag', 'auto-tag', 'help']);
   const unknown = [...a.flags].filter((f) => !known.has(f));
   try {
     if (a.flags.has('help')) {
-      console.log(fs.readFileSync(__filename, 'utf8').split('\n').slice(1, 17).map((l) => l.replace(/^\/\/ ?/, '')).join('\n'));
+      console.log(fs.readFileSync(__filename, 'utf8').split('\n').slice(1, 22).map((l) => l.replace(/^\/\/ ?/, '')).join('\n'));
       return 0;
     }
     if (unknown.length) throw new ReleaseError(`unknown option --${unknown[0]}`);
+    if (a.prepare) {
+      prepare(repo, a.prepare);
+      return 0;
+    }
+    if (a['check-pr']) {
+      console.log(`release: ${checkPr(repo, a['check-pr'])}`);
+      return 0;
+    }
+    if (a.notes) {
+      console.log(changelogSection(repo, a.notes));
+      return 0;
+    }
+    if (a.flags.has('auto-tag')) {
+      const tag = autoTag(repo, { push: a.flags.has('push') });
+      if (a['github-output']) fs.appendFileSync(a['github-output'], `tag=${tag || ''}\n`);
+      return 0;
+    }
     if (a.flags.has('check-tag')) {
       checkTag(repo);
       console.log(`release: v${currentVersion(repo)} and every earlier released version are tagged`);
@@ -194,4 +315,4 @@ function main(argv) {
 
 if (require.main === module) process.exit(main(process.argv.slice(2)));
 
-module.exports = { bumped, compare, parse };
+module.exports = { bumped, compare, isShipped, parse };
