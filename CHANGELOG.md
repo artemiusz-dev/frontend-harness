@@ -1,5 +1,12 @@
 # Changelog
 
+## 0.9.0 - 2026-12-29
+
+- `dod-before-commit` now holds a `git commit` of a code change until `dod` has run and its verdict is
+  written in the reply. Repeating the commit no longer gets through; to skip the gate, say so yourself,
+  naming DoD.
+- `dod` starts its verdict with the line `DoD verdict: <result>`.
+
 ## 0.8.0 - 2026-12-29
 
 - **Removed:** the `pr-review` skill. It does not depend on a frontend stack and now lives only in

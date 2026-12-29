@@ -20,7 +20,7 @@
         ]
       },
       {
-        "matcher": "Bash|PowerShell|Skill",
+        "matcher": "Bash|PowerShell",
         "hooks": [
           {
             "type": "command",
