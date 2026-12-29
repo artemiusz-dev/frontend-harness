@@ -484,6 +484,21 @@ function contentOf(row) {
   return row.type === 'user' || row.type === 'assistant' ? (row.message && row.message.content) || '' : '';
 }
 
+/** A record's content as plain `key: value` texts, separated by \0: JSON escapes would hide what is in it. */
+function plainText(value, key) {
+  if (!value || typeof value !== 'object') return key ? `${key}: ${value}` : String(value);
+  const list = Array.isArray(value);
+  const inner = Object.entries(value).map(([k, v]) => plainText(v, list ? key : k));
+  // A field name can be data itself (an address used as a key), so it stays when its value is nested or empty.
+  return (key && (!list || !inner.length) ? [`${key}:`, ...inner] : inner).join('\0');
+}
+
+/**
+ * A private key can span several values, so it is masked first, over all of them. The rest is masked value by
+ * value, or an empty `password:` would take the name on the next line for its value.
+ */
+const searchText = (content) => plainText(content).replace(SECRETS[0], '[redacted]').split('\0').map(redact).join('\n');
+
 function show(ref, digest) {
   const [key, n] = ref.split(':');
   const file = sourcesOf(digest)[key];
@@ -510,17 +525,21 @@ function show(ref, digest) {
 }
 
 function grep(text, digest) {
-  const needle = text.toLowerCase();
+  const unix = (s) => s.replace(/\r\n/g, '\n');
+  const needle = unix(text).toLowerCase();
   const hits = [];
+  let searched = 0;
   for (const [key, file] of Object.entries(sourcesOf(digest))) {
     for (const { n, row } of readRecords(file).records) {
-      const content = contentOf(row);
-      const raw = redact(typeof content === 'string' ? content : JSON.stringify(content));
+      const raw = unix(searchText(contentOf(row)));
+      if (!raw) continue;
+      searched += 1;
       const at = raw.toLowerCase().indexOf(needle);
-      if (at >= 0) hits.push(`${key}:${n} ${row.type} …${raw.slice(Math.max(0, at - 80), at + needle.length + 120)}…`);
+      if (at >= 0) hits.push(`${key}:${n} ${row.type} …${raw.slice(Math.max(0, at - 80), at + needle.length + 120).replace(/\s+/g, ' ')}…`);
     }
   }
-  return hits.length > 40 ? [...hits.slice(0, 40), `(${hits.length - 40} more)`].join('\n') : hits.join('\n') || 'no match';
+  if (!hits.length) return `no match in ${searched} records`;
+  return (hits.length > 40 ? [...hits.slice(0, 40), `(${hits.length - 40} more)`] : hits).join('\n');
 }
 
 function parseArgs(argv) {
