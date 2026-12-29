@@ -35,7 +35,8 @@ const REASONS = {
   'fix-required': 'the last DoD verdict is Fix required. Fix the findings and have the fix re-reviewed.',
   stale:
     'the code changed after the last DoD verdict, or the verdict was recorded in another repository or worktree. ' +
-    'Have these changes reviewed first; recording the verdict again without reviewing them is wrong. ' +
+    'Have these changes reviewed first; recording the verdict again without reviewing them is wrong, unless ' +
+    'they were reviewed and only the latest verdict command was refused or failed. ' +
     'Record it from the repository being committed.',
   'same-command': 'record the verdict in a command of its own, then do the rest.',
 };
