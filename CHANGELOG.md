@@ -2,10 +2,11 @@
 
 ## 0.9.0 - 2026-12-29
 
-- `dod-before-commit` now holds a `git commit` of a code change until `dod` has run and its verdict is
-  written in the reply. Repeating the commit no longer gets through; to skip the gate, say so yourself,
-  naming DoD.
-- `dod` starts its verdict with the line `DoD verdict: <result>`.
+- `dod-before-commit` now holds a `git commit` of a code change until `dod` has run and recorded its
+  verdict. Repeating the commit no longer gets through; to skip the gate, order it yourself
+  ("commit without dod").
+- `dod` records its verdict with `scripts/dod-verdict.cjs` before any commit, so it may ask once for
+  permission to run it.
 
 ## 0.8.0 - 2026-12-29
 

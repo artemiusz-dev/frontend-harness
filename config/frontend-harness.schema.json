@@ -48,7 +48,7 @@
       "properties": {
         "blockEnvEdit": { "type": "boolean", "description": "Deny Edit/Write on real .env files. Default true." },
         "noAiAttribution": { "type": "boolean", "description": "Deny commits and PR text that carry an AI trailer or footer. Default false." },
-        "dodBeforeCommit": { "type": "boolean", "description": "Stop git commit of a code change until the dod gate has run in this session and its verdict has been written. Default true." },
+        "dodBeforeCommit": { "type": "boolean", "description": "Stop git commit of a code change until the dod gate has run in this session and recorded its verdict. Default true." },
         "lintFix": { "type": "boolean", "description": "Run eslint/stylelint --fix after edits. Default true." },
         "envFilePatterns": { "type": "array", "items": { "type": "string" }, "description": "Regular expressions matched against the lowercase file name." },
         "envFileAllow": { "type": "array", "items": { "type": "string" }, "description": "File names never blocked. Default: .env.example, .env.sample, .env.template." },

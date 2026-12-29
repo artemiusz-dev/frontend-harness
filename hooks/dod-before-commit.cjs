@@ -6,15 +6,15 @@ const path = require('node:path');
 const { dirsUpToRepoRoot, loadConfig } = require('./lib/config.cjs');
 const { gitSubcommand, toSegments, withoutPrefix } = require('./lib/shell.cjs');
 
-// PreToolUse (Bash, PowerShell): denies a `git commit` of a code change until the `dod` gate has run in
-// this session and Claude has written its verdict where the user can read it:
-//   DoD verdict: Ready to commit            (or: Fix suggested but not blocking)
-// The session log is the evidence: the verdict must be Claude's own text, written after the latest run of
-// the skill, and the code must not have changed since. "Fix required" holds the commit. The user can waive
-// the gate by saying so in their own message ("commit without dod", "коммить без dod").
+// PreToolUse (Bash, PowerShell): denies a `git commit` of a code change until the `dod` gate has run and
+// recorded its verdict. The verdict is a command of its own,
+//   node <plugin>/skills/dod/scripts/dod-verdict.cjs "Ready to commit"
+// and this hook reads it as it is made: text Claude writes between tool calls is not logged word for word, a
+// command is. At that moment the hook notes what the changed code files hold; a commit passes only if it takes
+// nothing else. "Fix required" holds it. The user can waive the gate in their own message ("commit without dod").
 //
-// If the log can't be read (its format is internal to Claude Code), the hook only reminds: it denies the
-// first commit of a change and lets the repeat through.
+// Whether `dod` ran, and what the user said, come from the session log, whose format is internal to Claude
+// Code. If it can't be read, a commit with no verdict is only reminded about: denied once, then let through.
 //
 // Silent outside git, without a package.json, during a merge, and when only docs or data change.
 // Any failure lets the commit through. Turn it off with `hooks.dodBeforeCommit: false` in
@@ -22,32 +22,33 @@ const { gitSubcommand, toSegments, withoutPrefix } = require('./lib/shell.cjs');
 
 const CODE = /\.(?:[cm]?[jt]sx?|vue|svelte|astro|css|scss|sass|less|html)$/i;
 
+const VERDICT_SCRIPT = 'dod-verdict.cjs';
+
 const HOW =
-  'Then write the verdict in your reply, its first line exactly `DoD verdict: ` followed by `Ready to commit`, ' +
-  '`Fix suggested but not blocking` or `Fix required`, and only after that commit. ' +
-  'If the user wants to skip the gate, they have to order it themselves, as a sentence of its own such as ' +
-  '`commit without dod` or `коммить без dod`.';
+  'The `dod` skill records its verdict by running its `scripts/dod-verdict.cjs` as a command of its own; ' +
+  'commit only after that. If the user wants to skip the gate, they have to order it themselves, as a ' +
+  'sentence of its own such as `commit without dod` or `коммить без dod`.';
 
 const REASONS = {
   'no-run': 'the `frontend-harness:dod` skill has not run in this session. Run it now.',
-  'no-verdict': 'the `frontend-harness:dod` run has no verdict yet. Finish its steps; do not run it again.',
+  'no-verdict': 'no DoD verdict is recorded. Finish the steps of `frontend-harness:dod`; do not run it again if it ran.',
   'fix-required': 'the last DoD verdict is Fix required. Fix the findings and have the fix re-reviewed.',
-  stale: 'the code changed after the last DoD verdict. Have the new changes reviewed.',
+  stale:
+    'the code changed after the last DoD verdict, or the verdict was recorded in another repository or worktree. ' +
+    'Have new changes reviewed, and record the verdict from the repository being committed.',
+  'same-command': 'record the verdict first, then commit in a separate command.',
 };
 
 const REMINDER =
-  'Not committed: this change may not have been through the Definition-of-Done gate, and the session log ' +
-  'could not be read to tell. If `frontend-harness:dod` has not run on it, run it and report its verdict. ' +
+  'Not committed: no Definition-of-Done verdict is recorded, and the session log could not be read to tell ' +
+  'whether the user waived the gate. If `frontend-harness:dod` has not run on this change, run it. ' +
   'Then repeat the commit.';
 
-// The whole line: nothing may follow the result, and a quoted line doesn't count.
-const VERDICT = /^[ \t#*_`]*DoD verdict:[ \t*_`]*(Ready to commit|Fix suggested but not blocking|Fix required)[ \t*_`.]*$/gim;
-const FENCED = /^[ \t]*(```|~~~)[\s\S]*?(?:^[ \t]*\1|(?![\s\S]))/gm;
 // A waiver is a whole sentence that orders it, such as "commit without dod". Anything else around the words
 // ("never …", "… is blocked", a question) is talk about the gate, so only these shapes count.
-const COMMIT_IT = '(?:commit(?: it| this)?|закоммить|коммить)';
+const COMMIT_IT = '(?:commit(?: it| this)?|закоммить|коммить|коммит)';
 const WAIVER = new RegExp(
-  `^(?:(?:ok|okay|ок|ладно)[, ]+)?(?:(?:just |просто )?${COMMIT_IT}[, ]+)?` +
+  `^(?:(?:ok|okay|ок|ладно)[, ]+)?(?:(?:just |please |просто |сделай )?${COMMIT_IT}[, ]+)?` +
     '(?:without(?: the)?|skip(?: the)?|без|пропусти) (?:dod|дода?)' +
     `(?:[, ]+(?:and |и )?${COMMIT_IT})?(?:[, ]+(?:please|пожалуйста))?$`,
   'i',
@@ -71,7 +72,7 @@ function typed(content, row) {
   return texts.filter((t) => t && !t.startsWith('<')).join('\n');
 }
 
-/** What the session log says about the gate, or null if it can't be read. */
+/** What the session log says: whether `dod` ran and whether the user waived it. Null if it can't be read. */
 function readGate(transcript) {
   let text;
   try {
@@ -79,67 +80,39 @@ function readGate(transcript) {
   } catch {
     return null;
   }
-  let ran = -1;
-  let verdict = null;
+  let ran = false;
   let lastUser = '';
   let replies = 0;
-  text.split('\n').forEach((line, n) => {
+  for (const line of text.split('\n')) {
     let row;
     try {
       row = JSON.parse(line);
     } catch {
-      return;
+      continue;
     }
-    if (!row || row.isSidechain || row.isMeta || row.isCompactSummary) return;
+    if (!row || row.isSidechain || row.isMeta || row.isCompactSummary) continue;
     // A message sent while Claude is working is logged as an attachment.
     if (row.attachment && row.attachment.type === 'queued_command') {
       lastUser = typed(row.attachment.prompt, row);
-      return;
+      continue;
     }
-    if (!row.message) return;
+    if (!row.message) continue;
     const { content } = row.message;
     if (row.type === 'user') {
       // A tool result is not a message: it neither runs the skill nor ends a waiver.
       const texts = textBlocks(content);
-      if (!texts.length) return;
+      if (!texts.length) continue;
       if (texts.some((t) => COMMAND.test(t)) && !(Array.isArray(content) && content.some((b) => b.type === 'tool_result')))
-        ran = n;
+        ran = true;
       lastUser = typed(content, row);
-      return;
+    } else if (row.type === 'assistant' && Array.isArray(content)) {
+      replies += 1;
+      ran ||= content.some(
+        (b) => b.type === 'tool_use' && b.name === 'Skill' && /^(?:frontend-harness:)?dod$/.test((b.input || {}).skill || ''),
+      );
     }
-    if (row.type !== 'assistant' || !Array.isArray(content)) return;
-    replies += 1;
-    for (const block of content) {
-      if (block.type === 'tool_use' && block.name === 'Skill' && /^(?:frontend-harness:)?dod$/.test((block.input || {}).skill || ''))
-        ran = n;
-      if (block.type !== 'text') continue;
-      for (const match of block.text.replace(FENCED, '').matchAll(VERDICT))
-        verdict = { at: n, id: String(row.uuid || n), time: Date.parse(row.timestamp), blocks: /required/i.test(match[1]) };
-    }
-  });
-  if (!replies) return null;
-  return { ran, verdict, waived: waives(lastUser) };
-}
-
-/** The log is written behind the session: wait until it holds the call being checked, and so all before it. */
-function waitFor(transcript, toolUseId) {
-  if (!toolUseId) return;
-  const pause = new Int32Array(new SharedArrayBuffer(4));
-  for (let tries = 0; tries < 20; tries += 1) {
-    try {
-      if (fs.readFileSync(transcript, 'utf8').includes(`"${toolUseId}"`)) return;
-    } catch {
-      return;
-    }
-    Atomics.wait(pause, 0, 0, 100);
   }
-}
-
-/** True unless the file was written after `time`. A removal or rename shows in the directory that held it. */
-function unchangedSince(file, time) {
-  let target = file;
-  while (!fs.existsSync(target) && path.dirname(target) !== target) target = path.dirname(target);
-  return fs.statSync(target).mtimeMs <= time;
+  return replies ? { ran, waived: waives(lastUser) } : null;
 }
 
 const git = (cwd, ...args) =>
@@ -170,23 +143,28 @@ function changedCode(cwd, stagedOnly) {
   return changed;
 }
 
-/** The directory of the first `git commit` in the command, and whether it takes only the index. */
-function findCommit(command, cwd) {
+/** The first `git commit` and the first verdict record in the command, each with the directory it runs in. */
+function parse(command, cwd) {
   let dir = cwd;
   let stages = false;
+  let commit = null;
+  let record = null;
   for (const raw of toSegments(command)) {
     const tokens = withoutPrefix(raw);
     if (tokens[0] === 'cd' && tokens[1]) dir = path.resolve(dir, tokens[1]);
-    if (path.basename(tokens[0] || '').replace(/\.exe$/i, '') !== 'git') continue;
+    const program = path.basename(tokens[0] || '').replace(/\.exe$/i, '');
+    if (program === 'node' && path.basename((tokens[1] || '').replace(/\\/g, '/')) === VERDICT_SCRIPT)
+      record ||= { dir, verdict: tokens.slice(2) };
+    if (program !== 'git') continue;
     const sub = gitSubcommand(tokens);
     if (/^(add|stage|rm|mv)$/.test(sub.name)) stages = true;
-    if (sub.name !== 'commit') continue;
+    if (sub.name !== 'commit' || commit) continue;
     const args = tokens.slice(sub.argsFrom);
     if (args.includes('--dry-run')) continue;
     const all = args.some((a) => a === '--all' || /^-[b-zA-Z]*a/.test(a));
-    return { dir: path.resolve(dir, sub.dir), stagedOnly: !stages && !all };
+    commit = { dir: path.resolve(dir, sub.dir), stagedOnly: !stages && !all };
   }
-  return null;
+  return { commit, record };
 }
 
 function stateFile(sessionId) {
@@ -202,64 +180,61 @@ function readSeen(file) {
   }
 }
 
-const differs = (changed, seen = {}) => Object.entries(changed).some(([name, hash]) => seen[name] !== hash);
+const save = (file, state) => fs.writeFileSync(file, JSON.stringify(state), { mode: 0o600 });
 
-function save(file, state) {
-  fs.writeFileSync(file, JSON.stringify(state), { mode: 0o600 });
-}
+const answer = (output) => process.stdout.write(JSON.stringify(output));
 
-function deny(permissionDecisionReason) {
-  process.stdout.write(
-    JSON.stringify({
-      hookSpecificOutput: { hookEventName: 'PreToolUse', permissionDecision: 'deny', permissionDecisionReason },
-    }),
-  );
-}
+const deny = (permissionDecisionReason) =>
+  answer({ hookSpecificOutput: { hookEventName: 'PreToolUse', permissionDecision: 'deny', permissionDecisionReason } });
 
 function run(payload) {
-  const { tool_input: args = {}, session_id: sessionId, transcript_path: transcript } = payload;
+  const { tool_input: args = {}, session_id: sessionId, transcript_path: transcript, agent_id: agent } = payload;
   if (!sessionId || typeof args.command !== 'string') return;
-  const commit = findCommit(args.command, payload.cwd || process.cwd());
-  if (!commit || !loadConfig().config.hooks.dodBeforeCommit) return;
+  const { commit, record } = parse(args.command, payload.cwd || process.cwd());
+  if ((!commit && !record) || !loadConfig().config.hooks.dodBeforeCommit) return;
+
+  const file = stateFile(sessionId);
+  const state = readSeen(file);
+  // For a subagent the log is the main session's, so it can't show what the subagent itself ran.
+  const gate = transcript ? readGate(transcript) : null;
+
+  if (record) {
+    // The result comes first; a redirect or a comment may follow it.
+    const given = record.verdict.join(' ').replace(/["']/g, '');
+    const verdict = /^(Ready to commit|Fix suggested but not blocking|Fix required)(?![\w-])/i.exec(given.trim());
+    if (commit) return deny(`Not committed: ${REASONS['same-command']}`);
+    if (!verdict) return;
+    if (gate && !gate.ran && !agent) return deny(`Verdict not recorded: ${REASONS['no-run']}`);
+    save(file, {
+      ...state,
+      verdict: { blocks: /required/i.test(verdict[1]), covered: changedCode(record.dir, false) },
+    });
+    return answer({ systemMessage: `DoD verdict: ${verdict[1]}` });
+  }
 
   const { dir } = commit;
   let changed = changedCode(dir, commit.stagedOnly);
   // Nothing staged: the paths are named in the command itself, or git refuses the commit anyway.
-  if (commit.stagedOnly && !git(dir, 'diff', '--no-renames', '--cached', '--name-only').trim()) changed = changedCode(dir, false);
+  if (commit.stagedOnly && !git(dir, 'diff', '--cached', '--name-only').trim()) changed = changedCode(dir, false);
   if (!Object.keys(changed).length) return;
   if (!dirsUpToRepoRoot(dir).some((d) => fs.existsSync(path.join(d, 'package.json')))) return;
   if (fs.existsSync(path.resolve(dir, git(dir, 'rev-parse', '--git-path', 'MERGE_HEAD').trim()))) return;
+  if (gate && gate.waived) return;
 
-  const file = stateFile(sessionId);
-  const state = readSeen(file);
-  // A subagent's own steps are in another log, so for it the hook can only remind.
-  if (transcript && !payload.agent_id) waitFor(transcript, payload.tool_use_id);
-  const gate = transcript && !payload.agent_id ? readGate(transcript) : null;
-
-  if (!gate) {
-    if (!differs(changed, state.reminded)) return;
+  const { verdict } = state;
+  let why;
+  if (!verdict) why = gate && !gate.ran && !agent ? 'no-run' : 'no-verdict';
+  else if (verdict.blocks) why = 'fix-required';
+  else if (Object.entries(changed).some(([name, hash]) => verdict.covered[name] !== hash)) why = 'stale';
+  if (!why) return;
+  if (!gate && !verdict) {
+    if (Object.entries(changed).every(([name, hash]) => (state.reminded || {})[name] === hash)) return;
     // Written before the denial: if it can't be saved, the commit must pass, or it would be denied forever.
     save(file, { ...state, reminded: { ...state.reminded, ...changed } });
     return deny(REMINDER);
   }
-  if (gate.waived) return;
-
-  const { ran, verdict } = gate;
-  let why;
-  if (ran < 0) why = 'no-run';
-  else if (!verdict || verdict.at < ran) why = 'no-verdict';
-  else if (verdict.blocks) why = 'fix-required';
-  else {
-    // A file is covered by a verdict if it was not written after it; once covered, its content must not
-    // change. That lets one reviewed change be split into several commits, stashes and all.
-    const covered = state.verdict === verdict.id ? state.covered : {};
-    const tree = { ...changedCode(dir, false), ...changed };
-    for (const [name, hash] of Object.entries(tree))
-      if (!(name in covered) && unchangedSince(name, verdict.time)) covered[name] = hash;
-    if (differs(changed, covered)) why = 'stale';
-    save(file, { ...state, verdict: verdict.id, covered });
-  }
-  if (why) deny(`Not committed: ${REASONS[why]} ${HOW}`);
+  save(file, state);
+  deny(`Not committed: ${REASONS[why]} ${HOW}`);
 }
 
 let input = '';
