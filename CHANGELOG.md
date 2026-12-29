@@ -1,5 +1,12 @@
 # Changelog
 
+## 0.10.0 - 2026-12-29
+
+- `dod` has two levels and picks one from the diff with `scripts/dod-level.cjs`. A small diff with nothing risky in it gets `short`: the code reviewer, the browser check of changed UI, lint, build and tests. Forms, caching, access checks, storage, dependencies, build config, switched-off tests and large diffs get `full`, which is the gate as before. New config keys: `review.level`, `review.fullPaths`.
+- New agent `ui-check`: a browser check of changed UI that needs no Figma design (console and network, narrow screen, keyboard, accessibility, loading, empty and error states). `dod` runs it when the diff changes UI.
+- `design-qa` can open its own tab (`list_pages`, `new_page`).
+- The evals follow 0.9.0: a plain commit no longer expects the gate, a push does.
+
 ## 0.9.0 - 2026-12-29
 
 - `dod-before-commit` no longer holds commits. It holds `git push` and `gh pr create` of code until `dod`

@@ -60,6 +60,10 @@
     }
   },
   "review": {
+    "level": "auto",
+    "fullPaths": [
+      "^src/features/permissions/"
+    ],
     "effort": "high",
     "sessionReview": true,
     "roleCheck": "minimum, maximum and an intermediate role"

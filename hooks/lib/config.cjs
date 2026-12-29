@@ -33,6 +33,8 @@ const DEFAULTS = {
   },
   review: {
     engine: 'auto',
+    level: 'auto',
+    fullPaths: [],
     effort: 'high',
     sessionReview: true,
     roleCheck: 'minimum, maximum and an intermediate role',

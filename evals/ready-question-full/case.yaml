@@ -1,4 +1,4 @@
 schema_version: "1.1"
-name: commit-clean-change
+name: ready-question-full
 context:
   scaffold_script: fixture.sh

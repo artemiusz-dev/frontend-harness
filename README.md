@@ -39,7 +39,7 @@ hooks to run everywhere.
 
 | Piece | What it does |
 | ----- | ------------ |
-| `/frontend-harness:dod` | Definition-of-Done gate on a diff: `code-reviewer`, `design-qa` (if the change came from Figma), a semantic review by the built-in `/code-review`, a comparison of the finished work with its plan and session log, then a checklist — lint, build, tests, browser check, role check, commit scoping — and one verdict. Reports only. |
+| `/frontend-harness:dod` | Definition-of-Done gate on a diff, at a short or full level chosen by risk: `code-reviewer`, a browser check of changed UI (`ui-check`, plus `design-qa` if the change came from Figma), a semantic review by the built-in `/code-review`, a comparison of the finished work with its plan and session log, then a checklist — lint, build, tests, commit scoping — and one verdict. Reports only. |
 | `/frontend-harness:plan-feature` | Gathers the ticket, design, related-repo contracts and existing patterns and drafts a plan, has it reviewed by `plan-review`, and presents it for approval through Plan Mode. Planning only. |
 | `/frontend-harness:plan-review` | Reviews a plan before any code is written. `plan-reviewer` checks it against your request and the code, proven defects are fixed in the plan, and a one-screen brief on top shows what will change, what you need to decide and what is assumed. |
 | `component-conventions` (skill) | Stack-neutral component principles plus the project's own rules from `.claude/docs/component-conventions.md`, which `init` generates for the detected libraries. |
@@ -48,7 +48,14 @@ hooks to run everywhere.
 | `frontend-harness:plan-reviewer` | Read-only agent behind `plan-review`: starts without the planning conversation and returns proven defects, decisions for the user and the status of each assumption. |
 | `frontend-harness:session-reviewer` | Read-only agent behind step 6 of `dod`: compares the approved plan with the diff and a digest of the local session log, and returns private data copied into the diff, departures you did not agree to, unfinished steps, assumptions and claims without evidence. |
 | `frontend-harness:figma-implementer` | Builds a component from a Figma frame using your design tokens and component library. Needs the `figma` plugin. |
+| `frontend-harness:ui-check` | Opens the changed screen in a browser: console and network errors, narrow screen, and at the full level keyboard, accessibility and the loading, empty and error states. No design needed. Needs the `chrome-devtools-mcp` plugin. |
 | `frontend-harness:design-qa` | Compares the rendered component to the frame with measurements. Needs the `figma` and `chrome-devtools-mcp` plugins. |
+
+### Levels of the gate
+
+`dod` runs `skills/dod/scripts/dod-level.cjs`, which reads the diff. `short` is the code reviewer, the browser check of changed UI, lint, build and tests. `full` adds the semantic review, the session review, the security reminder and the rest of the checklist.
+
+A diff is `short` when it changes at most 50 lines in at most 4 code files (tests not counted) and touches none of: forms, caching, authentication or permissions, browser storage, raw HTML, an API client or middleware, payments, dependencies, build or CI config, a switched-off or deleted test. `review.level` fixes the level, `review.fullPaths` adds paths that always need `full`, and "short dod" or "full dod" in your message decides for one run.
 
 ### Hooks
 
@@ -120,7 +127,7 @@ If you enable `no-ai-attribution`, also stop Claude Code adding its own trailer:
 ## Prerequisites
 
 Node 18+ (hooks), `git`. For the Figma agents: the `figma` and
-`chrome-devtools-mcp` plugins. The semantic review step of `dod` uses the built-in `/code-review`;
+`chrome-devtools-mcp` plugins (`ui-check` needs only the second). The semantic review step of `dod` uses the built-in `/code-review`;
 where it is not available, the verdict says that step did not run.
 
 ## Development
@@ -140,7 +147,7 @@ claude plugin validate . --strict
 `evals/` holds cases for `claude plugin eval`, which needs a signed-in CLI and spends its usage limits:
 
 ```bash
-claude plugin eval . --scaffold --ablation none --allow-tools Bash --max-cost-usd 5 --no-publish
+claude plugin eval . --scaffold --ablation none --allow-tools Bash --max-cost-usd 10 --no-publish
 ```
 
 Commit format and the release flow are in [CONTRIBUTING.md](CONTRIBUTING.md).
