@@ -8,7 +8,7 @@ Delegate to a subagent when the work is a **sizeable search, review or explorati
 | ------------------------------------------ | ----------------------------------------------------------- | -------------------------------------------------------------- |
 | A sweep across many folders or features    | `Explore`, or `general-purpose` if it needs a shell         | One `Grep` per guessed folder, vs. one answer                  |
 | Any read of a second, larger codebase      | `Explore`                                                   | The source never needs to enter the main context               |
-| Reviewing changes before a commit          | `/frontend-harness:dod` (`code-reviewer` on each fix diff)  | Real linters quoted verbatim, plus eyes not on the first draft |
+| Reviewing changes before a push or PR      | `/frontend-harness:dod` (`code-reviewer` on each fix diff)  | Real linters quoted verbatim, plus eyes not on the first draft |
 | Applying `dod`'s cleanup findings          | yourself, then `dod`'s re-review loop                       | The findings are already listed; a second pass re-reads them   |
 | Building UI from a Figma node              | `frontend-harness:figma-implementer`, then `design-qa`      | See "Figma"                                                    |
 | Understanding an unfamiliar subsystem      | `Plan`, or a code-explorer agent if you have one            | Tracing paths is read-a-lot-return-a-little                    |

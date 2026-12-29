@@ -79,7 +79,7 @@ supersedes it. Spot-check a doc against its cited sources before relying on it.
 ## Subagents
 
 Delegate work whose output is a conclusion rather than a file: broad sweeps across many folders,
-reads of a second codebase, pre-commit review (`/frontend-harness:dod`, which runs
+reads of a second codebase, review before a push (`/frontend-harness:dod`, which runs
 `frontend-harness:code-reviewer`), design-sourced UI. Do lookups in a file you can name, the
 verification loop and the edit itself yourself, and don't spawn subagents to re-check your own work
 — `/frontend-harness:dod` is the gate. Send independent agents in one message; never run two editing

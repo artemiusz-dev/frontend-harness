@@ -2,11 +2,12 @@
 
 ## 0.9.0 - 2026-12-29
 
-- `dod-before-commit` now holds a `git commit` of a code change until `dod` has run and recorded its
-  verdict. Repeating the commit no longer gets through; to skip the gate, order it yourself
-  ("commit without dod").
-- `dod` records its verdict with `scripts/dod-verdict.cjs` before any commit, so it may ask once for
-  permission to run it.
+- `dod-before-commit` no longer holds commits. It holds `git push` and `gh pr create` of code until `dod`
+  has run and recorded its verdict, and again when they carry code the verdict did not see. Repeating the
+  command does not get through; to skip the gate, order it yourself ("push without dod"). The hook and its
+  config key keep their names.
+- `dod` starts before a push or a PR, or when asked, not before every commit.
+- `dod` records its verdict with `scripts/dod-verdict.cjs`, so it may ask once for permission to run it.
 
 ## 0.8.0 - 2026-12-29
 
