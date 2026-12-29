@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.7.2 - 2026-12-29
+
+- `session_digest.cjs --grep` finds text with quotes, backslashes or line breaks. It searched the JSON
+  form of a record and could report no match for text that was in the log.
+- When nothing matches, `--grep` says how many records with text it searched.
+
 ## 0.7.1 - 2026-12-28
 
 - `dod` writes its verdict before a commit, push or PR, not after it.

@@ -182,6 +182,40 @@ save('changed', [{ type: 'human', text: 'new format' }]);
 check('an unrecognised format exits with 3 and writes nothing', run('--session', 'changed').status === 3 && !run('--session', 'changed').digest);
 check('a missing session exits with 3', run('--session', 'nope').status === 3);
 
+// JSON escapes must not hide anything from --grep.
+const QUOTED = 'the "blue door" code';
+const WINDOWS_PATH = 'C:\\tmp\\notes';
+const TWO_LINES = 'first line\nsecond line';
+const HIDDEN = ['correct', 'horse42'].join('');
+// Also joined at run time, for the secret scan.
+const KEY_AS_NAME = ['ghp_', 'abcdefghijklmnopqrstuvwx12'].join('');
+const PEM = [['-----BEGIN', 'PRIVATE KEY-----'].join(' '), 'bodyofthekey', ['-----END', 'PRIVATE KEY-----'].join(' ')];
+const sample = [QUOTED, WINDOWS_PATH, TWO_LINES].join(' / ');
+save('escapes', [
+  user('Look around'),
+  agent(say(`said ${sample}`)),
+  agent(use('a', 'mcp__notes__add', { nested: { list: [`input ${sample}`] }, password: HIDDEN, pin: 90210, users: { 'ann@example.com': { role: 'admin' } }, emptyObject: {}, emptyList: [], token: '', username: 'bob.smith', secret: {}, filename: 'a.txt', byName: { [KEY_AS_NAME]: {} }, pem: PEM, private_key: [PEM[0], 'singlestringbody', PEM[2]].join('\n') })),
+  result('a', [say(`output ${sample}`)]),
+  agent(use('b', 'Bash', { command: 'cat notes' })),
+  result('b', 'windows one\r\nwindows two'),
+]);
+const escapes = run('--session', 'escapes');
+const search = (text) => spawnSync('node', [SCRIPT, '--grep', text, '--digest', escapes.file], { encoding: 'utf8' }).stdout.trimEnd();
+for (const [name, text] of [['quotes', '"blue door"'], ['a backslash', 'C:\\tmp'], ['a line break', 'first line\nsecond line']]) {
+  const found = search(text).split('\n');
+  check(`--grep finds text with ${name} in a reply, an input and a result`, found.length === 3 && found.every((l) => /^s1:\d+ /.test(l)), found.join('\n'));
+}
+check('--grep ignores the kind of line ending', /^s1:\d+ user /.test(search('windows one\nwindows two')) && /^s1:\d+ user /.test(search('windows one\r\nwindows two')), search('windows one\nwindows two'));
+check('--grep keeps a password masked', /\[redacted\]/.test(search('password')) && !search('password').includes(HIDDEN) && search(HIDDEN).startsWith('no match'), search('password'));
+check('--grep masks a token used as a field name', search(KEY_AS_NAME).startsWith('no match') && !search('byName').includes(KEY_AS_NAME), search('byName'));
+check('--grep masks a private key split over list items', search('bodyofthekey').startsWith('no match'), search('bodyofthekey'));
+check('--grep masks a private key held in one value', search('singlestringbody').startsWith('no match'), search('singlestringbody'));
+for (const text of ['90210', 'ann@example.com', 'emptyObject', 'emptyList', 'username', 'filename']) {
+  check(`--grep finds ${text} in an input`, /^s1:\d+ assistant /.test(search(text)), search(text));
+}
+
+check('no match says how many records with text were searched', search('nowhere to be found') === 'no match in 6 records', search('nowhere to be found'));
+
 for (const secret of ['ghp_abcdefghijklmnopqrstuvwx12', 'API_KEY=supersecretvalue', 'postgres://me:hunter2pass@db/x', '"password": "correcthorse"']) {
   check(`redacts ${secret.slice(0, 12)}…`, /\[redacted\]/.test(redact(secret)) && !/supersecret|hunter2|correcthorse|abcdefghijkl/.test(redact(secret)), redact(secret));
 }
