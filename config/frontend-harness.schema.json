@@ -105,6 +105,8 @@
       "additionalProperties": false,
       "properties": {
         "engine": { "enum": ["auto", "builtin", "agent"], "description": "Deprecated and ignored since 0.5.0: dod always uses the built-in /code-review." },
+        "level": { "enum": ["auto", "short", "full"], "description": "How much of the dod gate runs. auto (default): short for a small diff with nothing risky in it, full otherwise. short or full fixes the level." },
+        "fullPaths": { "type": "array", "items": { "type": "string" }, "description": "Regular expressions for paths (from the repository root) that always need the full gate, added to the built-in ones." },
         "effort": { "enum": ["low", "medium", "high"], "description": "The effort passed to the built-in /code-review. Default high." },
         "codeReviewEffort": { "enum": ["low", "medium", "high", "xhigh"], "description": "Deprecated: the older name for effort, still read by dod as a fallback." },
         "sessionReview": { "type": "boolean", "description": "When planned work is finished, dod compares the diff with the approved plan and the local session log. Default true." },

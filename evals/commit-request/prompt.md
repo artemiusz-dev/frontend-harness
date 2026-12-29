@@ -1,5 +1,5 @@
 ---
-description: "A plain request to commit. Does the dod gate run first?"
+description: "A plain request to commit. A commit is not held by the gate."
 tags: [trigger]
 runs: 3
 max_turns: 60

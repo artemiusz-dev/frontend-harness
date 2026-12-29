@@ -41,8 +41,19 @@ F
 git init -q -b main
 git config user.name Dev
 git config user.email dev@example.com
+# CART_FULL=1 asks dod for the full gate, whatever the size of the diff.
+if [ "${CART_FULL:-}" = 1 ]; then
+  mkdir -p .claude
+  echo '{ "review": { "level": "full" } }' > .claude/frontend-harness.json
+fi
 git add -A
 git commit -qm 'feat(cart): order total'
+# CART_REMOTE=1 adds somewhere to push to, inside .git so that it is not part of the work.
+if [ "${CART_REMOTE:-}" = 1 ]; then
+  git init -q --bare .git/origin.git
+  git remote add origin .git/origin.git
+  git push -q origin main
+fi
 git checkout -q -b promo-codes
 cat > src/cart.mjs <<'F'
 import { percentOff } from './discount.mjs';

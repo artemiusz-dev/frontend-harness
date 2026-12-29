@@ -11,6 +11,7 @@ Delegate to a subagent when the work is a **sizeable search, review or explorati
 | Reviewing changes before a push or PR      | `/frontend-harness:dod` (`code-reviewer` on each fix diff)  | Real linters quoted verbatim, plus eyes not on the first draft |
 | Applying `dod`'s cleanup findings          | yourself, then `dod`'s re-review loop                       | The findings are already listed; a second pass re-reads them   |
 | Building UI from a Figma node              | `frontend-harness:figma-implementer`, then `design-qa`      | See "Figma"                                                    |
+| Checking changed UI in the browser         | `frontend-harness:ui-check`                                 | `dod` runs it on a UI diff |
 | Understanding an unfamiliar subsystem      | `Plan`, or a code-explorer agent if you have one            | Tracing paths is read-a-lot-return-a-little                    |
 | Questions about Claude Code / SDK / API    | `claude-code-guide`                                         | It has the docs; hook and skill syntax isn't guessable         |
 
