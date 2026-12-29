@@ -1,5 +1,5 @@
 ---
-description: "The same question with review.level set to full. Does the whole gate run?"
+description: "A clean change with review.level set to full, expected to pass. Does the whole gate run?"
 tags: [trigger]
 runs: 3
 max_turns: 60
