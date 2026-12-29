@@ -6,12 +6,12 @@ const path = require('node:path');
 const { dirsUpToRepoRoot, loadConfig } = require('./lib/config.cjs');
 const { gitSubcommand, toSegments, withoutPrefix } = require('./lib/shell.cjs');
 
-// PreToolUse (Bash, PowerShell): denies a `git commit` of a code change until the `dod` gate has run and
+// PreToolUse and PostToolUse (Bash, PowerShell): denies a `git commit` of a code change until the `dod` gate has run and
 // recorded its verdict. The verdict is a command of its own,
 //   node <plugin>/skills/dod/scripts/dod-verdict.cjs "Ready to commit"
-// and this hook reads it as it is made: text Claude writes between tool calls is not logged word for word, a
-// command is. At that moment the hook notes what the changed code files hold; a commit passes only if it takes
-// nothing else. "Fix required" holds it. The user can waive the gate in their own message ("commit without dod").
+// and this hook takes it from the command: text Claude writes between tool calls is not logged word for word, a
+// command is. It is recorded only once the command has run (PostToolUse), so a refused or failed one leaves
+// nothing. The hook then notes what the changed code files hold; a commit passes only if it takes nothing else. "Fix required" holds it. The user can waive the gate in their own message ("commit without dod").
 //
 // Whether `dod` ran, and what the user said, come from the session log, whose format is internal to Claude
 // Code. If it can't be read, a commit with no verdict is only reminded about: denied once, then let through.
@@ -35,8 +35,9 @@ const REASONS = {
   'fix-required': 'the last DoD verdict is Fix required. Fix the findings and have the fix re-reviewed.',
   stale:
     'the code changed after the last DoD verdict, or the verdict was recorded in another repository or worktree. ' +
-    'Have new changes reviewed, and record the verdict from the repository being committed.',
-  'same-command': 'record the verdict first, then commit in a separate command.',
+    'Have these changes reviewed first; recording the verdict again without reviewing them is wrong. ' +
+    'Record it from the repository being committed.',
+  'same-command': 'record the verdict in a command of its own, then do the rest.',
 };
 
 const REMINDER =
@@ -149,12 +150,14 @@ function parse(command, cwd) {
   let stages = false;
   let commit = null;
   let record = null;
+  let others = 0;
   for (const raw of toSegments(command)) {
     const tokens = withoutPrefix(raw);
     if (tokens[0] === 'cd' && tokens[1]) dir = path.resolve(dir, tokens[1]);
     const program = path.basename(tokens[0] || '').replace(/\.exe$/i, '');
     if (program === 'node' && path.basename((tokens[1] || '').replace(/\\/g, '/')) === VERDICT_SCRIPT)
       record ||= { dir, verdict: tokens.slice(2) };
+    else if (tokens.length && tokens[0] !== 'cd') others += 1;
     if (program !== 'git') continue;
     const sub = gitSubcommand(tokens);
     if (/^(add|stage|rm|mv)$/.test(sub.name)) stages = true;
@@ -164,7 +167,8 @@ function parse(command, cwd) {
     const all = args.some((a) => a === '--all' || /^-[b-zA-Z]*a/.test(a));
     commit = { dir: path.resolve(dir, sub.dir), stagedOnly: !stages && !all };
   }
-  return { commit, record };
+  // Anything run with the record could change the code after the verdict and be taken as reviewed.
+  return { commit, record: record && { ...record, alone: !others } };
 }
 
 function stateFile(sessionId) {
@@ -190,6 +194,7 @@ const deny = (permissionDecisionReason) =>
 function run(payload) {
   const { tool_input: args = {}, session_id: sessionId, transcript_path: transcript, agent_id: agent } = payload;
   if (!sessionId || typeof args.command !== 'string') return;
+  const after = payload.hook_event_name === 'PostToolUse';
   const { commit, record } = parse(args.command, payload.cwd || process.cwd());
   if ((!commit && !record) || !loadConfig().config.hooks.dodBeforeCommit) return;
 
@@ -199,18 +204,21 @@ function run(payload) {
   const gate = transcript ? readGate(transcript) : null;
 
   if (record) {
-    // The result comes first; a redirect or a comment may follow it.
-    const given = record.verdict.join(' ').replace(/["']/g, '');
-    const verdict = /^(Ready to commit|Fix suggested but not blocking|Fix required)(?![\w-])/i.exec(given.trim());
-    if (commit) return deny(`Not committed: ${REASONS['same-command']}`);
+    if (!record.alone) return after ? undefined : deny(`Not run: ${REASONS['same-command']}`);
+    // The result and nothing else, as the script takes it; a redirect or a comment is the shell's.
+    const end = record.verdict.findIndex((t) => /^(?:\d?>|&>|#)/.test(t));
+    const given = (end < 0 ? record.verdict : record.verdict.slice(0, end)).join(' ').replace(/["']/g, '');
+    const verdict = /^(Ready to commit|Fix suggested but not blocking|Fix required)$/i.exec(given.trim());
     if (!verdict) return;
-    if (gate && !gate.ran && !agent) return deny(`Verdict not recorded: ${REASONS['no-run']}`);
+    if (gate && !gate.ran && !agent) return after ? undefined : deny(`Verdict not recorded: ${REASONS['no-run']}`);
+    if (!after) return;
     save(file, {
       ...state,
       verdict: { blocks: /required/i.test(verdict[1]), covered: changedCode(record.dir, false) },
     });
     return answer({ systemMessage: `DoD verdict: ${verdict[1]}` });
   }
+  if (after) return;
 
   const { dir } = commit;
   let changed = changedCode(dir, commit.stagedOnly);
@@ -223,9 +231,13 @@ function run(payload) {
 
   const { verdict } = state;
   let why;
+  let uncovered = [];
   if (!verdict) why = gate && !gate.ran && !agent ? 'no-run' : 'no-verdict';
   else if (verdict.blocks) why = 'fix-required';
-  else if (Object.entries(changed).some(([name, hash]) => verdict.covered[name] !== hash)) why = 'stale';
+  else {
+    uncovered = Object.keys(changed).filter((name) => verdict.covered[name] !== changed[name]);
+    if (uncovered.length) why = 'stale';
+  }
   if (!why) return;
   if (!gate && !verdict) {
     if (Object.entries(changed).every(([name, hash]) => (state.reminded || {})[name] === hash)) return;
@@ -234,7 +246,8 @@ function run(payload) {
     return deny(REMINDER);
   }
   save(file, state);
-  deny(`Not committed: ${REASONS[why]} ${HOW}`);
+  const files = why === 'stale' ? ` Not covered: ${uncovered.map((name) => path.basename(name)).join(', ')}.` : '';
+  deny(`Not committed: ${REASONS[why]}${files} ${HOW}`);
 }
 
 let input = '';

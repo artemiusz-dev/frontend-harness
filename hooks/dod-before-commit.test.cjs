@@ -34,9 +34,9 @@ function repo({ pkg = true, config } = {}) {
   let rows = 0;
   const add = (type, content, extra) =>
     fs.appendFileSync(log, `${JSON.stringify({ type, uuid: `u${++rows}`, message: { content }, ...extra })}\n`);
-  const call = (tool_name, tool_input, { env = {}, cwd = dir, session_id = session, transcript_path = log, agent_id } = {}) => {
+  const call = (tool_name, tool_input, { env = {}, cwd = dir, session_id = session, transcript_path = log, agent_id, hook_event_name } = {}) => {
     const out = execFileSync(process.execPath, [HOOK], {
-      input: JSON.stringify({ session_id, cwd, tool_name, tool_input, transcript_path, agent_id }),
+      input: JSON.stringify({ session_id, cwd, tool_name, tool_input, transcript_path, agent_id, hook_event_name }),
       env: { ...process.env, TMPDIR: tmp, TEMP: tmp, TMP: tmp, CLAUDE_PROJECT_DIR: dir, ...env },
       encoding: 'utf8',
     });
@@ -51,7 +51,15 @@ function repo({ pkg = true, config } = {}) {
     user: (text, extra) => add('user', text, extra),
     say: (text, extra) => add('assistant', [{ type: 'text', text }], extra),
     use: (name, input) => add('assistant', [{ type: 'tool_use', name, input }]),
-    record: (verdict, options) => call('Bash', { command: `node "/p/skills/dod/scripts/dod-verdict.cjs" "${verdict}"` }, options),
+    // A command as the app runs it: asked about first, and reported once it has succeeded.
+    run: (command, options) => {
+      const before = call('Bash', { command }, options);
+      if (before === 'pass') call('Bash', { command }, { ...options, hook_event_name: 'PostToolUse' });
+      return before;
+    },
+    record(verdict, options) {
+      return this.run(`node "/p/skills/dod/scripts/dod-verdict.cjs" "${verdict}"`, options);
+    },
     dod(verdict = 'Ready to commit') {
       this.use('Skill', { skill: 'frontend-harness:dod' });
       return verdict ? this.record(verdict) : 'pass';
@@ -266,8 +274,24 @@ for (const [name, command] of [
   const r = repo();
   r.write('src/a.ts', 'export const a = 2;\n');
   r.use('Skill', { skill: 'frontend-harness:dod' });
-  check('a record with a redirect', r.bash('node /p/dod-verdict.cjs "Ready to commit" 2>&1'), 'pass');
+  check('a record with a redirect', r.run('node /p/dod-verdict.cjs "Ready to commit" 2>&1'), 'pass');
   check('counts', r.bash(COMMIT), 'pass');
+}
+{
+  const r = repo();
+  r.write('src/a.ts', 'export const a = 2;\n');
+  r.use('Skill', { skill: 'frontend-harness:dod' });
+  r.bash('node /p/dod-verdict.cjs "Ready to commit"');
+  check('a command that never ran records nothing', r.bash(COMMIT), 'deny');
+  r.run('node /p/dod-verdict.cjs "Ready to commit / Fix required"');
+  r.run('node /p/dod-verdict.cjs Ready to commit, surely');
+  check('nor does one the script refuses', r.bash(COMMIT), 'deny');
+}
+{
+  const r = repo();
+  r.write('src/a.ts', 'export const a = 2;\n');
+  r.use('Skill', { skill: 'frontend-harness:dod' });
+  check('a record chained with other work', r.run('node /p/dod-verdict.cjs "Ready to commit" && npm run format'), 'deny');
 }
 {
   const script = path.join(__dirname, '..', 'skills', 'dod', 'scripts', 'dod-verdict.cjs');
