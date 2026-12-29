@@ -1,5 +1,13 @@
 # Changelog
 
+## 0.8.0 - 2026-12-29
+
+- **Removed:** the `pr-review` skill. It does not depend on a frontend stack and now lives only in
+  [artemiusz-dev/skills](https://github.com/artemiusz-dev/skills) as `/artemio-skills:pr-review` (0.2.1 or later).
+  That copy does not read `paths.tempDir` or `paths.knownIssues`: set `PR_REVIEW_TEMP_DIR` (not
+  `FRONTEND_HARNESS_TEMP_DIR`) to move its working files, and name a known-issues file in `CLAUDE.md` if it is not `.claude/docs/known-issues.md`.
+  Permission rules for `*/skills/pr-review/scripts/*` keep matching.
+
 ## 0.7.2 - 2026-12-29
 
 - `session_digest.cjs --grep` finds text with quotes, backslashes or line breaks. It searched the JSON

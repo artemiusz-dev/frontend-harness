@@ -22,7 +22,6 @@ jobs:
         with:
           node-version: ${{ matrix.node-version }}
       - run: npm test
-      - run: python3 -m unittest discover -s skills/pr-review/scripts -p 'test_*.py'
 
   plugin:
     # Manifests, hooks.json and skill/agent frontmatter, with warnings as errors. Needs no login.
