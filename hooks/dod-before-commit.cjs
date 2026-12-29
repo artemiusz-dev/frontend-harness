@@ -56,7 +56,7 @@ const REMINDER =
 // A waiver is a whole sentence that orders it, such as "push without dod". Anything else around the words
 // ("never …", "… is blocked", a question) is talk about the gate, so only these shapes count.
 const ACTION =
-  '(?:(?:commit|push)(?: it| this)?|(?:open|create) (?:a |the )?pr|закоммить|коммить|коммит|запушь|пушь|пуш|(?:создай|открой) (?:pr|пиар))';
+  '(?:(?:commit|push)(?: it| this)?|(?:open|create) (?:a |the )?pr|закоммить|коммить|коммит|запушь|пушь|пушни|пуш|(?:создай|открой) (?:pr|пиар))';
 const ACTIONS = `${ACTION}(?:(?:, | and | и )${ACTION})*`;
 const WAIVER = new RegExp(
   `^(?:(?:ok|okay|ок|ладно)[, ]+)?(?:(?:just |please |просто |сделай )?${ACTIONS}[, ]+)?` +
@@ -67,8 +67,15 @@ const WAIVER = new RegExp(
 const DELIVERED = /^\s*(?:Another Claude session sent a message|<(?:wake|cross-session-message|agent-message|teammate-message|coordinator-relay|task-notification)\b)/;
 const COMMAND = /<command-name>\/(?:frontend-harness:)?dod<\/command-name>/;
 
+// Commits are not held, so an order that names only a commit ("commit without dod") says nothing about a push.
+const COMMITS = /\bcommit|коммит/i;
+const SENDS = /\bpush|\bpr\b|пуш|пиар/i;
+
 const waives = (message) =>
-  message.split(/(?<=[.!?\n;])\s+/).some((s) => WAIVER.test(s.trim().replace(/[.!;]+$/, '')));
+  message
+    .split(/(?<=[.!?\n;])\s+/)
+    .map((s) => s.trim().replace(/[.!;]+$/, ''))
+    .some((s) => WAIVER.test(s) && (SENDS.test(s) || !COMMITS.test(s)));
 
 const textBlocks = (content) =>
   typeof content === 'string' ? [content] : Array.isArray(content) ? content.filter((b) => b.type === 'text').map((b) => b.text) : [];
@@ -389,6 +396,6 @@ process.stdin.on('end', () => {
   try {
     run(JSON.parse(input));
   } catch {
-    // Not a repository, no git, an unreadable file: never stand in the way of a commit.
+    // Not a repository, no git, an unreadable file: never stand in the way of a command.
   }
 });

@@ -202,6 +202,10 @@ for (const [name, command] of [
   for (const [text, expected] of [
     ['push it', 'deny'],
     ["don't skip DoD", 'deny'],
+    ['commit without dod', 'deny'],
+    ['закоммить без dod', 'deny'],
+    ['skip dod', 'pass'],
+    ['пушни без dod', 'pass'],
     ['push without DoD', 'pass'],
     ['запушь без дода', 'pass'],
     ['commit and push without dod', 'pass'],
