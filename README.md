@@ -1,8 +1,8 @@
 # frontend-harness
 
 A [Claude Code](https://claude.com/claude-code) plugin for JavaScript/TypeScript frontend projects:
-a pre-commit review gate, a review of plans before any code is written, a reviewer for other people's
-pull requests, Figma implementation and QA agents, and a few safety hooks. It is stack-neutral —
+a pre-commit review gate, a review of plans before any code is written, Figma implementation and QA
+agents, and a few safety hooks. It is stack-neutral —
 project specifics (commands, dev server URL, design token locations) come from your `package.json`
 and an optional config file.
 
@@ -40,7 +40,6 @@ hooks to run everywhere.
 | Piece | What it does |
 | ----- | ------------ |
 | `/frontend-harness:dod` | Definition-of-Done gate on a diff: `code-reviewer`, `design-qa` (if the change came from Figma), a semantic review by the built-in `/code-review`, a comparison of the finished work with its plan and session log, then a checklist — lint, build, tests, browser check, role check, commit scoping — and one verdict. Reports only. |
-| `/frontend-harness:pr-review` | Reviews someone else's open GitHub PR and posts line-anchored inline comments plus an overview. Scripts validate every anchor against the real diff; nothing is posted without confirmation. Needs `gh` (authenticated) and Python 3. |
 | `/frontend-harness:plan-feature` | Gathers the ticket, design, related-repo contracts and existing patterns and drafts a plan, has it reviewed by `plan-review`, and presents it for approval through Plan Mode. Planning only. |
 | `/frontend-harness:plan-review` | Reviews a plan before any code is written. `plan-reviewer` checks it against your request and the code, proven defects are fixed in the plan, and a one-screen brief on top shows what will change, what you need to decide and what is assumed. |
 | `component-conventions` (skill) | Stack-neutral component principles plus the project's own rules from `.claude/docs/component-conventions.md`, which `init` generates for the detected libraries. |
@@ -104,23 +103,13 @@ rewrite your files.
   modules) that `init` assembles into `.claude/docs/component-conventions.md` for the libraries it
   finds.
 
+To review someone else's pull request, use `pr-review` from
+[artemiusz-dev/skills](https://github.com/artemiusz-dev/skills); up to 0.7.x it shipped with this plugin.
+
 ## Recommended settings
 
 Plugins can't ship permissions or attribution settings, so add these to the project's
-`.claude/settings.json` if you want them. To let the PR-review read-only scripts run without a prompt
-(leave `post_review.py` off the list so posting always asks):
-
-```json
-{
-  "permissions": {
-    "allow": [
-      "Bash(python3 */skills/pr-review/scripts/fetch_pr.py *)",
-      "Bash(python3 */skills/pr-review/scripts/check_comments.py *)",
-      "Bash(python3 */skills/pr-review/scripts/diff_anchors.py *)"
-    ]
-  }
-}
-```
+`.claude/settings.json` if you want them.
 
 If you enable `no-ai-attribution`, also stop Claude Code adding its own trailer:
 
@@ -130,7 +119,7 @@ If you enable `no-ai-attribution`, also stop Claude Code adding its own trailer:
 
 ## Prerequisites
 
-Node 18+ (hooks), `git`. For `pr-review`: `gh` and Python 3. For the Figma agents: the `figma` and
+Node 18+ (hooks), `git`. For the Figma agents: the `figma` and
 `chrome-devtools-mcp` plugins. The semantic review step of `dod` uses the built-in `/code-review`;
 where it is not available, the verdict says that step did not run.
 
@@ -141,11 +130,10 @@ node scripts/dev-setup.cjs   # once per clone: enables the commit-msg and pre-pu
 npm test
 ```
 
-`npm test` runs every `*.test.cjs` under `hooks/`, `scripts/` and `skills/` (no dependencies). The PR-review
-scripts have their own tests, which never contact GitHub:
+`npm test` runs every `*.test.cjs` under `hooks/`, `scripts/` and `skills/` (no dependencies). Also check the
+manifests:
 
 ```bash
-python3 -m unittest discover -s skills/pr-review/scripts -p 'test_*.py'
 claude plugin validate . --strict
 ```
 
@@ -155,5 +143,4 @@ claude plugin validate . --strict
 claude plugin eval . --scaffold --ablation none --allow-tools Bash --max-cost-usd 5 --no-publish
 ```
 
-To check the anchor logic against a real PR, run `diff_anchors.py` on the `files.json` that `fetch_pr.py` saved.
 Commit format and the release flow are in [CONTRIBUTING.md](CONTRIBUTING.md).

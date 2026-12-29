@@ -62,7 +62,7 @@ function authoringKind(tokens) {
   }
   if (bin === 'gh') {
     const [noun, verb] = ghWords(tokens);
-    // `gh api` posts review and comment bodies — the path CLAUDE.md names for pr-review.
+    // `gh api` posts review and comment bodies — the path review tooling uses.
     if (noun === 'api') return 'gh';
     if (
       noun === 'pr' &&
