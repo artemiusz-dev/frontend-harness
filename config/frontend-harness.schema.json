@@ -29,7 +29,7 @@
         "productDoc": { "type": "string", "description": "Product principles and decisions. Default docs/PRODUCT.md." },
         "designDoc": { "type": "string", "description": "Interface and architecture rules and decisions. Default docs/DESIGN.md." },
         "securityDoc": { "type": "string", "description": "Security rules and accepted risks. Default docs/SECURITY.md." },
-        "conventionsDoc": { "type": "string", "description": "Deprecated since 0.11.0: the component-conventions doc of older setups, read only to move its rules into designDoc." },
+        "conventionsDoc": { "type": "string", "description": "Deprecated since 0.12.0: the component-conventions doc of older setups, read only to move its rules into designDoc." },
         "relatedRepos": { "type": "array", "items": { "type": "string" }, "description": "Sibling repositories (paths) plan-feature reads, read-only, for API contracts." }
       }
     },

@@ -1,6 +1,6 @@
 # Changelog
 
-## 0.11.0 - 2026-12-30
+## 0.12.0 - 2026-12-30
 
 - Project docs: `docs/PRODUCT.md`, `docs/DESIGN.md` and `docs/SECURITY.md`. `init` creates them, the new
   `project-docs` skill keeps them current, and `plan-feature`, `plan-review`, `dod` and every agent check work against
@@ -14,6 +14,11 @@
 - **Removed:** the `component-conventions` skill and the `.claude/docs/component-conventions.md` doc. Its principles
   and stack presets are now part of `DESIGN.md`. Run `/frontend-harness:init` to move an existing conventions doc.
   `paths.conventionsDoc` is deprecated.
+
+## 0.11.0 - 2026-12-30
+
+- New skill `a11y-review`: an accessibility audit of the pages you name against WCAG 2.2 AA, in a real browser. Reports only.
+- Accessibility is part of the gate and of planning: `ui-check` tests changed UI against WCAG 2.2 AA at both `dod` levels, the verdict has an `Accessibility` line, `plan-feature` plans for it and `plan-reviewer` reports a UI plan that ignores it. `templates/CLAUDE.md` asks the same of any plan; add the line to an existing project by hand.
 
 ## 0.10.0 - 2026-12-29
 

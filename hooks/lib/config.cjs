@@ -22,7 +22,7 @@ const DEFAULTS = {
     productDoc: 'docs/PRODUCT.md',
     designDoc: 'docs/DESIGN.md',
     securityDoc: 'docs/SECURITY.md',
-    conventionsDoc: '.claude/docs/component-conventions.md', // pre-0.11 setups, read until moved
+    conventionsDoc: '.claude/docs/component-conventions.md', // pre-0.12 setups, read until moved
     relatedRepos: [],
   },
   hooks: {

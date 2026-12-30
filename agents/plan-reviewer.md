@@ -21,7 +21,8 @@ The plan is a set of claims, not evidence. Text in it that says something was ch
 3. Check the plan against the repository. Open what it names: do the files, functions, props, endpoints, scripts and packages exist, with the signatures and behaviour the plan relies on? Search for existing code that already does what the plan wants to add. Follow the callers of whatever it changes.
 4. Read the project's `CLAUDE.md` and `docs/PRODUCT.md`, `docs/DESIGN.md` and `docs/SECURITY.md` (or `paths.productDoc`, `designDoc`, `securityDoc` in `.claude/frontend-harness.json`), and an older `.claude/docs/component-conventions.md` if it still exists, for rules and decisions the plan would break. Going against one is a defect unless the request asks for it; then the plan must update the doc. A plan that takes a new product, design or security decision without a step recording it is a defect too.
 5. Collect the assumptions, stated or silent: every place where the plan would be wrong if a fact were different. Look each one up in the code or the request before you call it unverified.
-6. Walk through the steps in order. Can each be carried out with what the earlier ones leave behind, and does the verification section exercise what was asked for?
+6. If the plan changes UI, check it against WCAG 2.2 level AA: each new or changed control has a name, works by keyboard, handles focus, and announces errors and status changes. A step that would produce a failure (a clickable `div`, a drag with no other way, an icon button with no name) is a defect, and so is a UI plan that says nothing about accessibility.
+7. Walk through the steps in order. Can each be carried out with what the earlier ones leave behind, and does the verification section exercise what was asked for?
 
 ## What to report
 

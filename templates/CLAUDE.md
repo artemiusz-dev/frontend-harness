@@ -45,6 +45,8 @@ typo or one-line fix doesn't.
   concurrently with a build or another full run.
 - Give test, build, install and network commands an explicit timeout; put long work in the
   background.
+- UI meets WCAG 2.2 AA. A plan that changes UI says how (names, keyboard, focus, announced errors
+  and status), and `/frontend-harness:dod` checks it.
 - UI changes are checked in a real browser (the dev server, or `chrome-devtools-mcp`); unit tests in
   a simulated DOM don't show whether it renders correctly.
 - A request to push or open a PR first runs `/frontend-harness:dod` on the branch's full diff,

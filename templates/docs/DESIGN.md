@@ -10,7 +10,7 @@ true: a rule the code doesn't follow is worse than no rule. A `<!-- fill in -->`
 - **Check the library before guessing.** When a library component behaves unexpectedly, read its current
   documentation (Context7) or source before working around it; no raw-HTML fallback or `!important` override of its
   internals without asking.
-- **Accessible by default.** Every control has an accessible name, works by keyboard and shows its error through
+- **Accessible by default (WCAG 2.2 AA).** Every control has an accessible name, works by keyboard and shows its error through
   the field's own error mechanism.
 - **Values come from design tokens.** Colours, spacing, radii and type sizes are not literals; inline styles are
   only for values the code computes.

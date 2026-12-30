@@ -46,6 +46,7 @@ safety hooks included, does not load.
 
 | Piece | What it does |
 | ----- | ------------ |
+| `/frontend-harness:a11y-review` | Accessibility audit of the pages you name against WCAG 2.2 AA, in a real browser: automated and keyboard, contrast, zoom and form checks, each finding tied to a success criterion. Reports only. Needs the `chrome-devtools-mcp` plugin. |
 | `/frontend-harness:dod` | Definition-of-Done gate on a diff, at a short or full level chosen by risk: `code-reviewer`, a browser check of changed UI (`ui-check`, plus `design-qa` if the change came from Figma), a semantic review by the built-in `/code-review`, a comparison of the finished work with its plan and session log, then a checklist — lint, build, tests, commit scoping — and one verdict. Reports only. |
 | `/frontend-harness:plan-feature` | Gathers the ticket, design, related-repo contracts and existing patterns and drafts a plan, has it reviewed by `plan-review`, and presents it for approval through Plan Mode. Planning only. |
 | `/frontend-harness:plan-review` | Reviews a plan before any code is written. `plan-reviewer` checks it against your request and the code, proven defects are fixed in the plan, and a one-screen brief on top shows what will change, what you need to decide and what is assumed. |
@@ -72,7 +73,7 @@ plans list the doc changes, the reviewers check the diff against them, and `dod`
 rule or leaves a doc false. A push that changes only docs is not held by the hook. Move them with `paths.productDoc`, `designDoc` and `securityDoc`. GitHub shows
 `docs/SECURITY.md` as the repository's security policy unless there is one at the root or in `.github/`.
 
-Coming from 0.10 or earlier: run `/frontend-harness:init` to move `.claude/docs/component-conventions.md` into
+Coming from 0.11 or earlier: run `/frontend-harness:init` to move `.claude/docs/component-conventions.md` into
 `docs/DESIGN.md`.
 
 ### Levels of the gate
