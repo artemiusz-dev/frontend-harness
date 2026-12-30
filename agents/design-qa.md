@@ -11,6 +11,8 @@ Prerequisites: the `figma` and `chrome-devtools-mcp` plugins. If none of the Fig
 
 ## Workflow — follow in order
 
+Read `docs/DESIGN.md` (or `paths.designDoc`), if present, before comparing. Where Figma and the doc disagree, report it as a discrepancy and name both.
+
 1. **Get the reference.** Call `get_screenshot` on the relevant Figma frame/node to get the design as intended. Also call `get_design_context` and `get_variable_defs` so you have the actual spacing, color and typography values to check against, not just a visual impression.
 
 2. **Get the implementation.** Open your own tab (`list_pages`, then `new_page`): the user or another check may be using the others. Navigate to the dev server page containing the rendered component. The base URL comes from `devServerUrl` in `.claude/frontend-harness.json` (or `.local.json`), or from the project's `CLAUDE.md`; if neither says, ask the caller rather than guessing, and ask for the route if it isn't obvious. Match the viewport the Figma frame was designed at (check the frame's width in the design context — desktop, tablet or mobile) using `emulate`, e.g. `390x844x2,mobile,touch`, rather than `resize_page`, which resizes the browser window and cannot go below roughly 500 CSS px. Reload after emulating, or a component that forks on a media-query hook keeps rendering its desktop branch; `wait_for` a piece of the component's text so the capture isn't taken mid-load. Then `take_screenshot` of the viewport rather than a single element: capturing one element mid-CSS-transition returns a half-animated layout that reads as a real defect.

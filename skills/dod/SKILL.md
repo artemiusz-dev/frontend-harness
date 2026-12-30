@@ -11,7 +11,7 @@ Running this skill is the request for its subagents, including when it started o
 
 ## Setup
 
-Read `.claude/frontend-harness.json` and `.claude/frontend-harness.local.json` if they exist, and the project's `CLAUDE.md`. They give the commands to run (`commands.lint`, `typecheck`, `build`, `test`), the dev server URL, the findings-queue path (`paths.knownIssues`), `review.level` (`auto`, `short`, `full`; default `auto`), `review.effort` (`low`, `medium`, `high`; default `high`; the older name `review.codeReviewEffort` is read as a fallback), `review.sessionReview` (default `true`) and `review.roleCheck`. Anything not configured comes from the `scripts` in `package.json`, run with the repository's own package manager (its `packageManager` field, else its lockfile); if a command can't be found, ask rather than skipping it.
+Read `.claude/frontend-harness.json` and `.claude/frontend-harness.local.json` if they exist, and the project's `CLAUDE.md`. They give the commands to run (`commands.lint`, `typecheck`, `build`, `test`), the dev server URL, the findings-queue path (`paths.knownIssues`), `review.level` (`auto`, `short`, `full`; default `auto`), `review.effort` (`low`, `medium`, `high`; default `high`; the older name `review.codeReviewEffort` is read as a fallback), `review.sessionReview` (default `true`) and `review.roleCheck`. The project docs are `docs/PRODUCT.md`, `docs/DESIGN.md` and `docs/SECURITY.md` (`paths.productDoc`, `designDoc`, `securityDoc`). Anything not configured comes from the `scripts` in `package.json`, run with the repository's own package manager (its `packageManager` field, else its lockfile); if a command can't be found, ask rather than skipping it.
 
 ## Scope
 
@@ -30,7 +30,7 @@ Let the script choose, in the repository under review: `node "${CLAUDE_SKILL_DIR
 | 4. Security reminder | - | if it applies |
 | 5. Semantic review | - | yes |
 | 6. Session review | - | yes |
-| 7. Checklist | lint, build, tests, commit scoping, AI attribution, private data | all of it |
+| 7. Checklist | lint, build, tests, commit scoping, AI attribution, private data, project docs | all of it |
 | 8. Verdict | yes | yes |
 
 - Raise `short` to `full` when you know of a risk the script can't see: the change alters who can do what, what is stored or sent, or a contract other code relies on. Say why in the verdict.
@@ -88,6 +88,7 @@ At level `short` do only the steps marked for it above.
    - UI-affecting changes were checked in a real browser by step 3 or by the user, not just compiled.
    - **Role check**, if the diff touches permissions or roles: the minimum and maximum role are the extremes, and gating defects tend to live between them, so also check an intermediate role whose grants differ across the gates the diff touches (`review.roleCheck` if configured). If the diff touches authentication or query caching (`enabled:`, `staleTime`, new keys), include a sign-out → sign-in in the same tab — a disabled query withholds the request but not the cached answer.
    - **Verification numbers are fresh.** The lint and test figures quoted in a PR body come from a run on the final tree state, not from a mid-session run a few commits back.
+   - **Project docs.** Check the diff against the three docs. Breaking a rule in the security doc, or leaving a doc sentence false, is Blocking: the doc or the code changes. A product, design or security decision the diff takes and no doc records is "Fix suggested": give the sentence to add and the doc. A missing doc is one line in the verdict, with the offer to create it (`frontend-harness:project-docs`); it does not block.
    - **Findings queue**, if `paths.knownIssues` points at an existing file: a finding the diff fixes was moved out of the queue in the same change, and a finding review deferred (including cleanup findings nobody is fixing now) was added to it. Skip this item when the project has no such file.
    - **Private data** (personal data, credentials) in the diff is Blocking: say where it is and what kind, not the value.
    - **AI attribution**, if the project forbids it (its `CLAUDE.md`, or `hooks.noAiAttribution` in the harness config): none in the diff or in any drafted commit message.

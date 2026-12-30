@@ -35,6 +35,11 @@ overwriting anything. `/frontend-harness:init --check` only reports.
 Enable the plugin per project (project-scope settings) rather than globally if you don't want the
 hooks to run everywhere.
 
+The plugin depends on [`context7`](https://github.com/anthropics/claude-plugins-official/tree/main/external_plugins/context7)
+from the official marketplace, which Claude Code installs with it; the project docs take current library specs from
+there. Without it the plugin does not load. With `--plugin-dir`, or a copy synced to claude.ai, install or enable
+`context7` yourself. Anonymous use is rate limited: sign in to Context7 or set `CONTEXT7_API_KEY` for more.
+
 ## What's inside
 
 | Piece | What it does |
@@ -42,7 +47,7 @@ hooks to run everywhere.
 | `/frontend-harness:dod` | Definition-of-Done gate on a diff, at a short or full level chosen by risk: `code-reviewer`, a browser check of changed UI (`ui-check`, plus `design-qa` if the change came from Figma), a semantic review by the built-in `/code-review`, a comparison of the finished work with its plan and session log, then a checklist — lint, build, tests, commit scoping — and one verdict. Reports only. |
 | `/frontend-harness:plan-feature` | Gathers the ticket, design, related-repo contracts and existing patterns and drafts a plan, has it reviewed by `plan-review`, and presents it for approval through Plan Mode. Planning only. |
 | `/frontend-harness:plan-review` | Reviews a plan before any code is written. `plan-reviewer` checks it against your request and the code, proven defects are fixed in the plan, and a one-screen brief on top shows what will change, what you need to decide and what is assumed. |
-| `component-conventions` (skill) | Stack-neutral component principles plus the project's own rules from `.claude/docs/component-conventions.md`, which `init` generates for the detected libraries. |
+| `project-docs` (skill) | Keeps `docs/PRODUCT.md`, `docs/DESIGN.md` and `docs/SECURITY.md`: creates them, updates them with the work, and reads them. Every skill and agent above checks work against them. |
 | `/frontend-harness:init` | Sets the project up (see above). |
 | `frontend-harness:code-reviewer` | Read-only agent: runs your linters and typecheck in check-only mode, checks conventions, then hunts for defects that pass CI (access gates, cache and session lifecycle, fail-open defaults, forms with no persistence path, weak tests). |
 | `frontend-harness:plan-reviewer` | Read-only agent behind `plan-review`: starts without the planning conversation and returns proven defects, decisions for the user and the status of each assumption. |
@@ -50,6 +55,23 @@ hooks to run everywhere.
 | `frontend-harness:figma-implementer` | Builds a component from a Figma frame using your design tokens and component library. Needs the `figma` plugin. |
 | `frontend-harness:ui-check` | Opens the changed screen in a browser: console and network errors, narrow screen, and at the full level keyboard, accessibility and the loading, empty and error states. No design needed. Needs the `chrome-devtools-mcp` plugin. |
 | `frontend-harness:design-qa` | Compares the rendered component to the frame with measurements. Needs the `figma` and `chrome-devtools-mcp` plugins. |
+
+### Project docs
+
+| File | Holds |
+| ---- | ----- |
+| `docs/PRODUCT.md` | what and why, users, settled trade-offs, non-goals |
+| `docs/DESIGN.md` | interface and architecture rules, stack rules, design decisions |
+| `docs/SECURITY.md` | data, access, input, secrets, accepted risks |
+
+`init` creates them: in a new project with best practices for its stack, in an existing one from the code, and in both
+with your answers to a few questions. From then on they are updated in the same change as the work:
+plans list the doc changes, the reviewers check the diff against them, and `dod` blocks a change that breaks a security
+rule or leaves a doc false. Move them with `paths.productDoc`, `designDoc` and `securityDoc`. GitHub shows
+`docs/SECURITY.md` as the repository's security policy unless there is one at the root or in `.github/`.
+
+Coming from 0.10 or earlier: run `/frontend-harness:init` to move `.claude/docs/component-conventions.md` into
+`docs/DESIGN.md`.
 
 ### Levels of the gate
 
@@ -64,6 +86,7 @@ A diff is `short` when it changes at most 50 lines in at most 4 code files (test
 | `block-env-edit` | on | Denies Edit/Write on real `.env` files (not `.env.example`, `.env.sample` or `.env.template`). Bash redirects such as `echo x > .env` are **not** covered. |
 | `lint-fix` | on | After an edit, runs `eslint --fix` (JS/TS) or `stylelint --fix` (CSS/SCSS) using the project's own installed linter and the nearest config, up to the repository root. Silent when there is no `package.json`, no linter config, or no linter installed. |
 | `dod-before-commit` | on | Despite the name, holds `git push` and `gh pr create`, not commits: code cannot leave the machine until `dod` has run and recorded its verdict (`dod-verdict.cjs`, "Ready to commit" or "Fix suggested but not blocking"). Reviewed code can be committed and split freely; code the verdict did not see needs a new one. To skip it, order it yourself in a short sentence ("push without dod"). Ignores dry runs, deletions, tags, docs or data only, `gh pr merge`, and projects without a `package.json`; a PR opened through `gh api` is not checked, though the push before it is. If the session log can't be read, a push with no verdict is only stopped once. Turn it off with `hooks.dodBeforeCommit`. |
+| `project-docs` | on | At session start, names the project docs that exist and the missing ones. Paths only. Silent without `package.json`, or with neither a harness config nor any of the docs. |
 | `verify-doc-claims` | **off** | Recounts figures a doc states about itself (open entries in an index table) after an edit to the doc or a file it counts, and exits 2 if one is stale. Counts only; configure the rows in `hooks.verifyDocClaims`. |
 | `no-ai-attribution` | **off** | Denies `git commit`, `gh pr create` and similar when the text carries a `Co-Authored-By` trailer naming an AI, a "Generated with" or "Generated by" Claude Code footer, a `Claude-Session` trailer, a link to a claude.ai session, project or shared page, or the robot emoji. Enable it with `hooks.noAiAttribution`. |
 
@@ -88,7 +111,7 @@ variables.
 [`config/frontend-harness.schema.json`](config/frontend-harness.schema.json) documents them (point
 `$schema` at it for editor completion). Environment variables: `FRONTEND_HARNESS_BLOCK_ENV_EDIT`,
 `FRONTEND_HARNESS_NO_AI_ATTRIBUTION`, `FRONTEND_HARNESS_LINT_FIX`,
-`FRONTEND_HARNESS_DOD_BEFORE_COMMIT`, `FRONTEND_HARNESS_VERIFY_DOC_CLAIMS` (each `1`/`0`),
+`FRONTEND_HARNESS_DOD_BEFORE_COMMIT`, `FRONTEND_HARNESS_PROJECT_DOCS`, `FRONTEND_HARNESS_VERIFY_DOC_CLAIMS` (each `1`/`0`),
 `FRONTEND_HARNESS_DEV_SERVER_URL`, `FRONTEND_HARNESS_TEMP_DIR`.
 
 The session log stays on your machine apart from what the review agent reads, as any agent reads files.
@@ -104,11 +127,11 @@ rewrite your files.
 - `CLAUDE.md` — working rules, verification, write-ups, subagents and Figma sections, with
   `<!-- fill in -->` placeholders for project specifics;
 - `rules/` — `temporary-code`, `doc-claims`, `tests` (path-scoped rules; adjust the `paths:` globs);
+- `docs/PRODUCT.md`, `docs/DESIGN.md`, `docs/SECURITY.md` — the project docs, copied to `docs/`;
+- `design/` — stack presets (React Hook Form + Zod, TanStack Query, Redux Toolkit, HeroUI, SCSS modules) added to
+  `docs/DESIGN.md` for the libraries the project uses;
 - `docs/subagent-delegation.md`, `docs/known-issues.md` — a findings queue the review steps
-  reconcile when the file exists;
-- `conventions/` — presets (React Hook Form + Zod, TanStack Query, Redux Toolkit, HeroUI, SCSS
-  modules) that `init` assembles into `.claude/docs/component-conventions.md` for the libraries it
-  finds.
+  reconcile when the file exists.
 
 To review someone else's pull request, use `pr-review` from
 [artemiusz-dev/skills](https://github.com/artemiusz-dev/skills); up to 0.7.x it shipped with this plugin.
@@ -126,7 +149,7 @@ If you enable `no-ai-attribution`, also stop Claude Code adding its own trailer:
 
 ## Prerequisites
 
-Node 18+ (hooks), `git`. For the Figma agents: the `figma` and
+Node 18+ (hooks), `git`, the `context7` plugin (installed as a dependency). For the Figma agents: the `figma` and
 `chrome-devtools-mcp` plugins (`ui-check` needs only the second). The semantic review step of `dod` uses the built-in `/code-review`;
 where it is not available, the verdict says that step did not run.
 

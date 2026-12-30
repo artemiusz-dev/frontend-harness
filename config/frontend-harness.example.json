@@ -12,7 +12,9 @@
   "paths": {
     "tempDir": ".claude/temp",
     "knownIssues": ".claude/docs/known-issues.md",
-    "conventionsDoc": ".claude/docs/component-conventions.md",
+    "productDoc": "docs/PRODUCT.md",
+    "designDoc": "docs/DESIGN.md",
+    "securityDoc": "docs/SECURITY.md",
     "relatedRepos": [
       "../my-backend-api"
     ]
@@ -22,6 +24,7 @@
     "noAiAttribution": false,
     "dodBeforeCommit": true,
     "lintFix": true,
+    "projectDocs": true,
     "envFilePatterns": [
       "^\\.env(\\..+)?$"
     ],

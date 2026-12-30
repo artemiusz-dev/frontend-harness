@@ -19,7 +19,9 @@ const DEFAULTS = {
   paths: {
     tempDir: '.claude/temp',
     knownIssues: '.claude/docs/known-issues.md',
-    conventionsDoc: '.claude/docs/component-conventions.md',
+    productDoc: 'docs/PRODUCT.md',
+    designDoc: 'docs/DESIGN.md',
+    securityDoc: 'docs/SECURITY.md',
     relatedRepos: [],
   },
   hooks: {
@@ -27,6 +29,7 @@ const DEFAULTS = {
     noAiAttribution: false,
     dodBeforeCommit: true,
     lintFix: true,
+    projectDocs: true,
     envFilePatterns: ['^\\.env(\\..+)?$'],
     envFileAllow: ['.env.example', '.env.sample', '.env.template'],
     verifyDocClaims: { enabled: false, indexes: [] },
@@ -142,6 +145,7 @@ function fromEnv(env) {
   flag('FRONTEND_HARNESS_NO_AI_ATTRIBUTION', (v) => (hooks.noAiAttribution = v));
   flag('FRONTEND_HARNESS_DOD_BEFORE_COMMIT', (v) => (hooks.dodBeforeCommit = v));
   flag('FRONTEND_HARNESS_LINT_FIX', (v) => (hooks.lintFix = v));
+  flag('FRONTEND_HARNESS_PROJECT_DOCS', (v) => (hooks.projectDocs = v));
   flag('FRONTEND_HARNESS_VERIFY_DOC_CLAIMS', (v) => (hooks.verifyDocClaims = { enabled: v }));
   if (Object.keys(hooks).length) out.hooks = hooks;
   if (env.FRONTEND_HARNESS_DEV_SERVER_URL) out.devServerUrl = env.FRONTEND_HARNESS_DEV_SERVER_URL;

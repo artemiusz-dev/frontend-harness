@@ -1,8 +1,9 @@
 {
   "name": "frontend-harness",
-  "version": "0.10.0",
+  "version": "0.11.0",
   "description": "Review gate, Figma agents and safety hooks for JavaScript/TypeScript frontend projects.",
   "author": { "name": "frontend-harness contributors" },
   "license": "MIT",
+  "dependencies": [{ "name": "context7", "marketplace": "claude-plugins-official" }],
   "keywords": ["frontend", "code-review", "definition-of-done", "figma", "hooks"]
 }

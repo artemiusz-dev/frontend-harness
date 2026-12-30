@@ -1,6 +1,7 @@
 ---
 paths:
   - '.claude/docs/**/*.md'
+  - 'docs/**/*.md'
   - 'src/**/*.ts'
   - 'src/**/*.tsx'
 ---

@@ -27,6 +27,12 @@ the scripts in package.json when that file doesn't set them. -->
   (gitignored), grouped by topic.
 - <!-- fill in: language of repo prose (docs, comments, commits), naming rules, other house rules. -->
 
+## Project docs
+
+`docs/PRODUCT.md`, `docs/DESIGN.md` and `docs/SECURITY.md` hold what we decided. Read the ones a task touches
+before planning or writing code. Update them in the same change when a decision is made or a sentence in them stops
+being true.
+
 ## Verification
 
 A multi-file change, an unfamiliar area or an uncertain approach goes through plan mode first; a

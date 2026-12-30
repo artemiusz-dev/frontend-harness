@@ -2,6 +2,7 @@
   "name": "frontend-harness",
   "description": "Review gate, Figma agents and safety hooks for JavaScript/TypeScript frontend projects.",
   "owner": { "name": "frontend-harness contributors" },
+  "allowCrossMarketplaceDependenciesOn": ["claude-plugins-official"],
   "plugins": [
     {
       "name": "frontend-harness",
