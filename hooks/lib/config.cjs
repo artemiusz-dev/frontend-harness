@@ -28,7 +28,8 @@ const DEFAULTS = {
   hooks: {
     blockEnvEdit: true,
     noAiAttribution: false,
-    dodBeforeCommit: true,
+    dodBeforePush: true,
+    dodBeforeCommit: true, // the name before 1.0, still honoured
     lintFix: true,
     projectDocs: true,
     envFilePatterns: ['^\\.env(\\..+)?$'],
@@ -36,7 +37,6 @@ const DEFAULTS = {
     verifyDocClaims: { enabled: false, indexes: [] },
   },
   review: {
-    engine: 'auto',
     level: 'auto',
     fullPaths: [],
     effort: 'high',
@@ -144,6 +144,7 @@ function fromEnv(env) {
   const hooks = {};
   flag('FRONTEND_HARNESS_BLOCK_ENV_EDIT', (v) => (hooks.blockEnvEdit = v));
   flag('FRONTEND_HARNESS_NO_AI_ATTRIBUTION', (v) => (hooks.noAiAttribution = v));
+  flag('FRONTEND_HARNESS_DOD_BEFORE_PUSH', (v) => (hooks.dodBeforePush = hooks.dodBeforeCommit = v));
   flag('FRONTEND_HARNESS_DOD_BEFORE_COMMIT', (v) => (hooks.dodBeforeCommit = v));
   flag('FRONTEND_HARNESS_LINT_FIX', (v) => (hooks.lintFix = v));
   flag('FRONTEND_HARNESS_PROJECT_DOCS', (v) => (hooks.projectDocs = v));

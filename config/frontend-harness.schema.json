@@ -51,7 +51,8 @@
       "properties": {
         "blockEnvEdit": { "type": "boolean", "description": "Deny Edit/Write on real .env files. Default true." },
         "noAiAttribution": { "type": "boolean", "description": "Deny commits and PR text that carry an AI trailer or footer. Default false." },
-        "dodBeforeCommit": { "type": "boolean", "description": "Stop git push and gh pr create of code until the dod gate has run in this session and recorded its verdict. Commits are not held. Default true." },
+        "dodBeforePush": { "type": "boolean", "description": "Stop git push and gh pr create of code until the dod gate has run in this session and recorded its verdict. Commits are not held. Default true." },
+        "dodBeforeCommit": { "type": "boolean", "description": "Deprecated: the name of dodBeforePush before 1.0. false still switches the hook off." },
         "lintFix": { "type": "boolean", "description": "Run eslint/stylelint --fix after edits. Default true." },
         "projectDocs": { "type": "boolean", "description": "At session start, point the session to the product, design and security docs. Default true." },
         "envFilePatterns": { "type": "array", "items": { "type": "string" }, "description": "Regular expressions matched against the lowercase file name." },
@@ -108,7 +109,6 @@
       "type": "object",
       "additionalProperties": false,
       "properties": {
-        "engine": { "enum": ["auto", "builtin", "agent"], "description": "Deprecated and ignored since 0.5.0: dod always uses the built-in /code-review." },
         "level": { "enum": ["auto", "short", "full"], "description": "How much of the dod gate runs. auto (default): short for a small diff with nothing risky in it, full otherwise. short or full fixes the level." },
         "fullPaths": { "type": "array", "items": { "type": "string" }, "description": "Regular expressions for paths (from the repository root) that always need the full gate, added to the built-in ones." },
         "effort": { "enum": ["low", "medium", "high"], "description": "The effort passed to the built-in /code-review. Default high." },
