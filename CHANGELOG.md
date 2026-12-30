@@ -1,5 +1,9 @@
 # Changelog
 
+## 1.1.0 - 2026-12-30
+
+- New skill `fix-bug`: reproduce a bug with a failing command before any theory, state the cause with `file:line`, stop after three wrong hypotheses, keep a regression test.
+
 ## 1.0.0 - 2026-12-30
 
 - First stable release.
