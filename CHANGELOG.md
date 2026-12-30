@@ -1,5 +1,11 @@
 # Changelog
 
+## 1.2.0 - 2026-12-30
+
+- `dod` stops after three review rounds and asks, instead of repeating until clean. A fix now covers every instance of the same mistake, and settled findings aren't reported again.
+- `dod` runs `/code-review` with `--include-pre-existing`, so old bugs next to the change show up again.
+- `code-reviewer` follows the project's `REVIEW.md` as the default branch has it; `init` creates one from a new template.
+
 ## 1.1.0 - 2026-12-30
 
 - New skill `fix-bug`: reproduce a bug with a failing command before any theory, state the cause with `file:line`, stop after three wrong hypotheses, keep a regression test.

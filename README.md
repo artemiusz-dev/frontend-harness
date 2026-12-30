@@ -133,6 +133,8 @@ rewrite your files.
 
 - `CLAUDE.md` — working rules, verification, write-ups, subagents and Figma sections, with
   `<!-- fill in -->` placeholders for project specifics;
+- `REVIEW.md` — what counts as a defect in the project, copied to the root; `code-reviewer` and the built-in
+  `/code-review` read it from the default branch;
 - `rules/` — `temporary-code`, `doc-claims`, `tests` (path-scoped rules; adjust the `paths:` globs);
 - `docs/PRODUCT.md`, `docs/DESIGN.md`, `docs/SECURITY.md` — the project docs, copied to `docs/`;
 - `design/` — stack presets (React Hook Form + Zod, TanStack Query, Redux Toolkit, HeroUI, SCSS modules) added to
