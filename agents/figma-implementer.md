@@ -11,7 +11,7 @@ Prerequisite: the `figma` plugin. If none of the Figma tools above are available
 
 ## Learn the project first
 
-Read the project's `CLAUDE.md` and `.claude/frontend-harness.json` (and `.local.json`) if present. They say which framework and component library the project uses, and `design.tokenSources` lists where design tokens live (stylesheet variables, a utility-CSS theme, the component library's theme), in lookup order. If you can't tell where tokens live, find out by searching the repo, or ask.
+Read the project's `CLAUDE.md` and `.claude/frontend-harness.json` (and `.local.json`) if present. Read `docs/DESIGN.md`, `docs/PRODUCT.md` and `docs/SECURITY.md` (or `paths.designDoc`, `productDoc`, `securityDoc`) too, and follow them, along with an older `.claude/docs/component-conventions.md` if it still exists. They say which framework and component library the project uses, and `design.tokenSources` lists where design tokens live (stylesheet variables, a utility-CSS theme, the component library's theme), in lookup order. If you can't tell where tokens live, find out by searching the repo, or ask.
 
 ## Workflow — follow this order
 
@@ -21,7 +21,7 @@ Read the project's `CLAUDE.md` and `.claude/frontend-harness.json` (and `.local.
 4. **Map tokens with `get_variable_defs`.** Cross-reference every returned variable against the project's existing tokens (the `design.tokenSources` order) before writing any style. When a Figma variable maps to an existing token, use that token rather than a raw hex, pixel value or arbitrary utility value. When none matches, say so in your output ("No existing token matches this spacing value of 18px — using an arbitrary value, consider adding a token") so the gap is visible.
 5. **Check for an existing asset before exporting one.** For any image, logo or icon, search the project's asset folders and icon modules and judge by content rather than file name; map Figma icon names onto the project's icon set (`design.iconSet`). Reuse the existing asset when it is the same artwork instead of committing a new export, and leave an asset's baked-in colours as they are rather than recolouring it (or the token) to match.
 6. **Prefer the project's component library.** Check whether it already covers the pattern (button, input, modal, …) and compose its primitives rather than rebuilding them. If Code Connect mappings exist for a component, use the real project component they point to instead of generating new markup.
-7. **Write the component.** Follow existing project conventions: file naming, folder structure, how existing components split logic from markup, and the project's form and validation approach if it's a form.
+7. **Write the component.** Follow existing project conventions: file naming, folder structure, how existing components split logic from markup, and the project's form and validation approach if it's a form. If the design contradicts the design doc, report it instead of picking one silently.
 
 ## Rules
 

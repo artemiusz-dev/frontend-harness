@@ -27,6 +27,12 @@ the scripts in package.json when that file doesn't set them. -->
   (gitignored), grouped by topic.
 - <!-- fill in: language of repo prose (docs, comments, commits), naming rules, other house rules. -->
 
+## Project docs
+
+`docs/PRODUCT.md`, `docs/DESIGN.md` and `docs/SECURITY.md` hold what we decided. Read the ones a task touches
+before planning or writing code. Update them in the same change when a decision is made or a sentence in them stops
+being true.
+
 ## Verification
 
 A multi-file change, an unfamiliar area or an uncertain approach goes through plan mode first; a
@@ -98,6 +104,6 @@ agents over overlapping paths. Details: `.claude/docs/subagent-delegation.md`.
 - Figma-sourced UI goes through `frontend-harness:figma-implementer`, then
   `frontend-harness:design-qa`. If they don't get their Figma tools, that is the same stop.
 - Resolve discrepancies (design vs code, design vs project conventions, unclear control semantics)
-  with the user via `AskUserQuestion`, and save the answer to memory.
+  with the user via `AskUserQuestion`, and record the answer in `docs/DESIGN.md`.
 - In the report, keep "behaviour verified" separate from "design matched against frames", and list
   each frame with what was implemented from it; name any frame not implemented.

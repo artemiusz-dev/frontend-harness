@@ -11,7 +11,7 @@ Running this skill is the request for its subagents, including when it started o
 
 ## Setup
 
-Read `.claude/frontend-harness.json` and `.claude/frontend-harness.local.json` if they exist, and the project's `CLAUDE.md`. They give the commands to run (`commands.lint`, `typecheck`, `build`, `test`), the dev server URL, the findings-queue path (`paths.knownIssues`), `review.level` (`auto`, `short`, `full`; default `auto`), `review.effort` (`low`, `medium`, `high`; default `high`; the older name `review.codeReviewEffort` is read as a fallback), `review.sessionReview` (default `true`) and `review.roleCheck`. Anything not configured comes from the `scripts` in `package.json`, run with the repository's own package manager (its `packageManager` field, else its lockfile); if a command can't be found, ask rather than skipping it.
+Read `.claude/frontend-harness.json` and `.claude/frontend-harness.local.json` if they exist, and the project's `CLAUDE.md`. They give the commands to run (`commands.lint`, `typecheck`, `build`, `test`), the dev server URL, the findings-queue path (`paths.knownIssues`), `review.level` (`auto`, `short`, `full`; default `auto`), `review.effort` (`low`, `medium`, `high`; default `high`; the older name `review.codeReviewEffort` is read as a fallback), `review.sessionReview` (default `true`) and `review.roleCheck`. The project docs are `docs/PRODUCT.md`, `docs/DESIGN.md` and `docs/SECURITY.md` (`paths.productDoc`, `designDoc`, `securityDoc`). Anything not configured comes from the `scripts` in `package.json`, run with the repository's own package manager (its `packageManager` field, else its lockfile); if a command can't be found, ask rather than skipping it.
 
 ## Scope
 
@@ -30,7 +30,7 @@ Let the script choose, in the repository under review: `node "${CLAUDE_SKILL_DIR
 | 4. Security reminder | - | if it applies |
 | 5. Semantic review | - | yes |
 | 6. Session review | - | yes |
-| 7. Checklist | lint, build, tests, accessibility of changed UI, commit scoping, AI attribution, private data | all of it |
+| 7. Checklist | lint, build, tests, accessibility of changed UI, commit scoping, AI attribution, private data, project docs | all of it |
 | 8. Verdict | yes | yes |
 
 - Raise `short` to `full` when you know of a risk the script can't see: the change alters who can do what, what is stored or sent, or a contract other code relies on. Say why in the verdict.
@@ -43,7 +43,7 @@ Let the script choose, in the repository under review: `node "${CLAUDE_SKILL_DIR
 
 At level `short` do only the steps marked for it above.
 
-1. **Run `frontend-harness:code-reviewer`** against the changed-file scope, telling it to skip the typecheck because step 7 runs the build. Treat its verdict as authoritative for the linters on the changed files — don't re-run them yourself in parallel.
+1. **Run `frontend-harness:code-reviewer`** against the changed-file scope, telling it to skip the typecheck because step 7 runs the build. If the diff removes or relaxes a rule in the security doc, first ask the user whether they approve that change, and tell the reviewer the answer. Treat its verdict as authoritative for the linters on the changed files — don't re-run them yourself in parallel.
 2. **Blocking rule, with a re-review loop.** If it returns "Fix required" (any lint or typecheck error, or a High-severity convention finding), stop here. Report the findings and hold the remaining steps, push and PR creation until they're fixed and re-reviewed: after the fixes land, run the reviewer again scoped to the fix diff, and repeat until the verdict is clean — a fix that adds new behaviour is a new change. A failure in step 7's lint, build or tests is a "Fix required" too, and its fix goes through the same loop; since the reviewer skips the typecheck, re-run the build on each fix diff.
 3. **Browser check**, when the script says `ui: yes`, or it says `no` or `unknown` and you see that the diff changes what is rendered (a theme file, a hook that drives a screen).
    - **Is there a Figma design? Ask, don't infer.** Nothing in the diff reliably links a component to a Figma frame. Look in this conversation for a Figma reference; if it is still unclear at level `full`, ask the user: "did any of these changes implement a Figma design?" If yes, run `frontend-harness:design-qa` against the built component(s) and fold its recommendation (Ship as-is / Fix high-severity / Needs rework) into the verdict.
@@ -89,6 +89,7 @@ At level `short` do only the steps marked for it above.
    - **Accessibility**, if the diff changes UI: no WCAG 2.2 AA failure introduced by it. The verdict has a line `Accessibility: pass`, `problems` or `not checked`, the last with the reason.
    - **Role check**, if the diff touches permissions or roles: the minimum and maximum role are the extremes, and gating defects tend to live between them, so also check an intermediate role whose grants differ across the gates the diff touches (`review.roleCheck` if configured). If the diff touches authentication or query caching (`enabled:`, `staleTime`, new keys), include a sign-out → sign-in in the same tab — a disabled query withholds the request but not the cached answer.
    - **Verification numbers are fresh.** The lint and test figures quoted in a PR body come from a run on the final tree state, not from a mid-session run a few commits back.
+   - **Project docs.** Check the diff against the three docs. Breaking a rule in the security doc (even where older code does the same), or leaving a doc sentence false, is Blocking: the doc or the code changes. A removed or relaxed security rule is Blocking until the user says yes to that change in words; name it in the verdict. A product, design or security decision the diff takes and no doc records is "Fix suggested": give the sentence to add and the doc. A missing doc is one line in the verdict, with the offer to create it (`frontend-harness:project-docs`); it does not block.
    - **Findings queue**, if `paths.knownIssues` points at an existing file: a finding the diff fixes was moved out of the queue in the same change, and a finding review deferred (including cleanup findings nobody is fixing now) was added to it. Skip this item when the project has no such file.
    - **Private data** (personal data, credentials) in the diff is Blocking: say where it is and what kind, not the value.
    - **AI attribution**, if the project forbids it (its `CLAUDE.md`, or `hooks.noAiAttribution` in the harness config): none in the diff or in any drafted commit message.

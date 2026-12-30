@@ -1,5 +1,19 @@
 # Changelog
 
+## 0.12.0 - 2026-12-30
+
+- Project docs: `docs/PRODUCT.md`, `docs/DESIGN.md` and `docs/SECURITY.md`. `init` creates them, the new
+  `project-docs` skill keeps them current, and `plan-feature`, `plan-review`, `dod` and every agent check work against
+  them. `dod` blocks a change that breaks a security rule or leaves a doc false. New config keys: `paths.productDoc`,
+  `paths.designDoc`, `paths.securityDoc`, `hooks.projectDocs`.
+- The project docs take current library documentation from the `context7` plugin when it is installed, and from the
+  official documentation otherwise. `init` offers to install it.
+- A change to `SECURITY.md` makes `dod` run at `full`, and removing or relaxing a security rule needs your yes.
+- New SessionStart hook `project-docs`: names the docs that exist and the missing ones.
+- **Removed:** the `component-conventions` skill and the `.claude/docs/component-conventions.md` doc. Its principles
+  and stack presets are now part of `DESIGN.md`. Run `/frontend-harness:init` to move an existing conventions doc.
+  `paths.conventionsDoc` is deprecated.
+
 ## 0.11.0 - 2026-12-30
 
 - New skill `a11y-review`: an accessibility audit of the pages you name against WCAG 2.2 AA, in a real browser. Reports only.
