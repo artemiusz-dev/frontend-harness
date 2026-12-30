@@ -30,7 +30,7 @@ Templates live in this plugin at `${CLAUDE_SKILL_DIR}/../../templates/`, and the
    - `templates/CLAUDE.md`: if the project has no `CLAUDE.md`, copy it and point out the `<!-- fill in -->` placeholders. If it has one, don't touch it; list which template sections it lacks (Working rules, Project docs, Verification, Write-ups, Subagents, Figma) and offer to append them.
 5. **Check prerequisites.** Report each as ok / missing / can't verify, with the fix:
    - `node --version` (the hooks need Node 18+);
-   - the `context7` plugin (`claude plugin list`): the project docs use it for current library documentation;
+   - the `context7` plugin (`claude plugin list`), recommended: the project docs take current library documentation from it. If missing, offer `claude plugin install context7@claude-plugins-official` and run it only on a yes (never under `--check`); without it the official documentation is used;
    - the `figma` and `chrome-devtools-mcp` plugins — `figma` only for the Figma agents, `chrome-devtools-mcp` also for `ui-check`, the browser check of changed UI (`claude plugin list` if that works; otherwise say you can't verify);
    - eslint/stylelint installed in the project (`node_modules/.bin`), since the `lint-fix` hook stays silent without them.
 6. **Report.** List what was written, copied and skipped (and why), what the user still has to fill in, and the hooks that are active: `block-env-edit`, `lint-fix`, `dod-before-commit` and `project-docs` on by default, `no-ai-attribution` only if enabled.

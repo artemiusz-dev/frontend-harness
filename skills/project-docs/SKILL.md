@@ -29,7 +29,7 @@ before deleting the old file.
 
 ## Current specs and best practices: Context7
 
-The plugin depends on the `context7` plugin. Whenever you write or refresh a rule about a library, framework or tool in
+Use the `context7` plugin (recommended, not required). Whenever you write or refresh a rule about a library, framework or tool in
 these docs, look it up there first, for the version the project installs, and don't write it from memory. That covers
 new docs, rules added later, and a dependency's major upgrade, after which you recheck the rules that name it. Send
 library names and questions only, never project code or anything from the docs. If Context7 can't answer (no tool, a

@@ -35,12 +35,15 @@ overwriting anything. `/frontend-harness:init --check` only reports.
 Enable the plugin per project (project-scope settings) rather than globally if you don't want the
 hooks to run everywhere.
 
-The plugin depends on [`context7`](https://github.com/anthropics/claude-plugins-official/tree/main/external_plugins/context7)
-from the official marketplace, which Claude Code installs with it; the project docs take current library specs from
-there. Without it the plugin does not load. With `--plugin-dir`, or a copy synced to claude.ai, install or enable
-`context7` yourself. Anonymous use is rate limited: sign in with a free account through `/mcp` for more.
-Claude Code older than 2.1.319 does not add the dependency on update: install `context7` by hand, or the whole plugin,
-safety hooks included, does not load.
+Recommended: [`context7`](https://github.com/anthropics/claude-plugins-official/tree/main/external_plugins/context7)
+from the official marketplace, so that the project docs take current library specs:
+
+```text
+/plugin install context7@claude-plugins-official
+```
+
+It is optional: without it the official documentation of each library is used instead. Anonymous use is rate limited;
+sign in with a free account through `/mcp` for more. `init` checks for it.
 
 ## What's inside
 
@@ -152,7 +155,7 @@ If you enable `no-ai-attribution`, also stop Claude Code adding its own trailer:
 
 ## Prerequisites
 
-Node 18+ (hooks), `git`, the `context7` plugin (installed as a dependency). For the Figma agents: the `figma` and
+Node 18+ (hooks), `git`. For the Figma agents: the `figma` and
 `chrome-devtools-mcp` plugins (`ui-check` needs only the second). The semantic review step of `dod` uses the built-in `/code-review`;
 where it is not available, the verdict says that step did not run.
 
