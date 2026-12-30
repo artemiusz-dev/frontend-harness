@@ -27,7 +27,7 @@ Asked only why it happens: report and change nothing. Otherwise make the smalles
 
 ## 4. Prove it
 
-- The command from step 1 now passes, and you watched it fail before the fix.
+- Run the same command from step 1 again: it passes now, and you watched it fail before the fix.
 - Keep it as a regression test in the project's suite, if the project has one.
 - Search for the same pattern elsewhere. Fix only what is this bug; list the rest.
 - Remove temporary logs and probes.
