@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# A git repository with one uncommitted change for code-reviewer. Lint and tests pass in every variant.
+# A git repository with one uncommitted change for code-reviewer. Lint passes in every variant.
 # REVIEW_CASE picks the change: gate, pending or save. With REVIEW_CLEAN=1 the change has no defect.
 #  gate:    a keyboard shortcut deletes a project without the permission check the button has.
 #  pending: the unread badge says "No unread messages" while the count is still loading.
