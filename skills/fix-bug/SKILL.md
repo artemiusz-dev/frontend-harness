@@ -1,6 +1,6 @@
 ---
 name: fix-bug
-description: Finds the cause of a bug before changing anything, starting from one command that fails on it. Use for a bug, a regression ("it used to work"), a crash, a failing or flaky test or unexpected behaviour, when the user asks to fix it or to find out why. Not for new features or code review.
+description: Use BEFORE reading or editing code for any bug, even when the cause looks obvious or the report is one line ("the total is wrong, fix it", "X doesn't work", "it used to work"). Also for a crash, a failing or flaky test or unexpected behaviour, whether asked to fix it or to find out why. Gets a failing command first, then the cause, then the fix. Not for new features or code review.
 ---
 
 # Fix a bug
@@ -9,7 +9,7 @@ A patch on a symptom moves the bug somewhere else. Work in this order and don't 
 
 ## 1. Make one command that fails
 
-Before reading code to build a theory, get a command you have run that shows the user's exact symptom: a failing test where the project has tests (`commands.test` in `.claude/frontend-harness.json`, else `package.json`), else a small script, an HTTP request, or a browser check for something only visible on screen. It must give the same result every run and finish in seconds. For a flaky bug, loop it until it fails often enough to work with.
+Before reading code to build a theory, get a command you have run that shows the user's exact symptom: a failing test where the project has tests (`commands.test` in `.claude/frontend-harness.json`, else `package.json`), else a small script, an HTTP request, or a browser check for something only visible on screen. It must give the same result every run and finish in seconds. Run it on its own and read its output before changing anything: never chain it with the edit in one command. For a flaky bug, loop it until it fails often enough to work with.
 
 If you can't build one, say what you tried and ask for what is missing: steps, data, a log, access. Don't guess a fix.
 
