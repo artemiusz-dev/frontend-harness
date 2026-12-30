@@ -117,5 +117,16 @@ function project({ pkg, shared, local, raw = {} } = {}) {
   check('every built-in default is declared in the schema', defaultsOutside.length === 0, defaultsOutside);
 }
 
+for (const [name, options, env, expected] of [
+  ['the old key still switches the push hook off', { shared: { hooks: { dodBeforeCommit: false } } }, {}, false],
+  ['a local new key beats a shared old one', { shared: { hooks: { dodBeforeCommit: false } }, local: { hooks: { dodBeforePush: true } } }, {}, true],
+  ['a local old key beats a shared new one', { shared: { hooks: { dodBeforePush: true } }, local: { hooks: { dodBeforeCommit: false } } }, {}, false],
+  ['the old env var beats a shared new key', { shared: { hooks: { dodBeforePush: false } } }, { FRONTEND_HARNESS_DOD_BEFORE_COMMIT: '1' }, true],
+  ['the new env var beats the old one', {}, { FRONTEND_HARNESS_DOD_BEFORE_PUSH: '1', FRONTEND_HARNESS_DOD_BEFORE_COMMIT: '0' }, true],
+]) {
+  const { dodBeforePush } = loadConfig(project(options), env).config.hooks;
+  check(name, dodBeforePush === expected, dodBeforePush);
+}
+
 console.log(failed ? `\n${failed} FAILED` : '\nall passing');
 process.exit(failed ? 1 : 0);

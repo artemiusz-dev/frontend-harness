@@ -52,7 +52,7 @@
         "blockEnvEdit": { "type": "boolean", "description": "Deny Edit/Write on real .env files. Default true." },
         "noAiAttribution": { "type": "boolean", "description": "Deny commits and PR text that carry an AI trailer or footer. Default false." },
         "dodBeforePush": { "type": "boolean", "description": "Stop git push and gh pr create of code until the dod gate has run in this session and recorded its verdict. Commits are not held. Default true." },
-        "dodBeforeCommit": { "type": "boolean", "description": "Deprecated: the name of dodBeforePush before 1.0. false still switches the hook off." },
+        "dodBeforeCommit": { "type": "boolean", "description": "Deprecated: the name of dodBeforePush before 1.0, still read. The higher config layer wins; inside one layer dodBeforePush wins." },
         "lintFix": { "type": "boolean", "description": "Run eslint/stylelint --fix after edits. Default true." },
         "projectDocs": { "type": "boolean", "description": "At session start, point the session to the product, design and security docs. Default true." },
         "envFilePatterns": { "type": "array", "items": { "type": "string" }, "description": "Regular expressions matched against the lowercase file name." },

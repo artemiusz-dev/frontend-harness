@@ -3,7 +3,7 @@
 ## 1.0.0 - 2026-12-30
 
 - First stable release.
-- The `dod-before-commit` hook is now `dod-before-push`, which is what it does. Turn it off with `hooks.dodBeforePush`; The environment variable is now `FRONTEND_HARNESS_DOD_BEFORE_PUSH`. The old names, `hooks.dodBeforeCommit` and `FRONTEND_HARNESS_DOD_BEFORE_COMMIT`, still work.
+- The `dod-before-commit` hook is now `dod-before-push`, which is what it does. Turn it off with `hooks.dodBeforePush`. The environment variable is now `FRONTEND_HARNESS_DOD_BEFORE_PUSH`. The old names, `hooks.dodBeforeCommit` and `FRONTEND_HARNESS_DOD_BEFORE_COMMIT`, still work.
 - **Removed:** the `review.engine` config key, ignored since 0.5.0. A config that still has it runs as before; an editor using the schema will mark the key.
 
 ## 0.12.0 - 2026-12-30
