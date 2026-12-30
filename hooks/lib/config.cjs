@@ -29,7 +29,6 @@ const DEFAULTS = {
     blockEnvEdit: true,
     noAiAttribution: false,
     dodBeforePush: true,
-    dodBeforeCommit: true, // the name before 1.0, still honoured
     lintFix: true,
     projectDocs: true,
     envFilePatterns: ['^\\.env(\\..+)?$'],
@@ -144,7 +143,7 @@ function fromEnv(env) {
   const hooks = {};
   flag('FRONTEND_HARNESS_BLOCK_ENV_EDIT', (v) => (hooks.blockEnvEdit = v));
   flag('FRONTEND_HARNESS_NO_AI_ATTRIBUTION', (v) => (hooks.noAiAttribution = v));
-  flag('FRONTEND_HARNESS_DOD_BEFORE_PUSH', (v) => (hooks.dodBeforePush = hooks.dodBeforeCommit = v));
+  flag('FRONTEND_HARNESS_DOD_BEFORE_PUSH', (v) => (hooks.dodBeforePush = v));
   flag('FRONTEND_HARNESS_DOD_BEFORE_COMMIT', (v) => (hooks.dodBeforeCommit = v));
   flag('FRONTEND_HARNESS_LINT_FIX', (v) => (hooks.lintFix = v));
   flag('FRONTEND_HARNESS_PROJECT_DOCS', (v) => (hooks.projectDocs = v));
@@ -159,15 +158,23 @@ function projectDirOf(env = process.env, cwd = process.cwd()) {
   return path.resolve(env.CLAUDE_PROJECT_DIR || cwd);
 }
 
+// `hooks.dodBeforeCommit` is the name of `dodBeforePush` before 1.0. It is translated layer by layer, so that
+// the higher layer wins whichever name it uses; inside one layer the new name wins.
+function renamed(layer) {
+  if (!isObject(layer.hooks) || !('dodBeforeCommit' in layer.hooks)) return layer;
+  const { dodBeforeCommit, ...hooks } = layer.hooks;
+  return { ...layer, hooks: { dodBeforePush: dodBeforeCommit, ...hooks } };
+}
+
 function loadConfig(projectDir = projectDirOf(), env = process.env) {
   const warnings = [];
   const dir = path.join(projectDir, '.claude');
   let config = merge(DEFAULTS, { commands: detectCommands(projectDir) });
   for (const name of ['frontend-harness.json', 'frontend-harness.local.json']) {
     const layer = readJson(path.join(dir, name), warnings);
-    if (layer) config = merge(config, layer);
+    if (layer) config = merge(config, renamed(layer));
   }
-  config = merge(config, fromEnv(env));
+  config = merge(config, renamed(fromEnv(env)));
   return { config, warnings };
 }
 

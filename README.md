@@ -117,7 +117,7 @@ variables.
 [`config/frontend-harness.schema.json`](config/frontend-harness.schema.json) documents them (point
 `$schema` at it for editor completion). Environment variables: `FRONTEND_HARNESS_BLOCK_ENV_EDIT`,
 `FRONTEND_HARNESS_NO_AI_ATTRIBUTION`, `FRONTEND_HARNESS_LINT_FIX`,
-`FRONTEND_HARNESS_DOD_BEFORE_COMMIT`, `FRONTEND_HARNESS_PROJECT_DOCS`, `FRONTEND_HARNESS_VERIFY_DOC_CLAIMS` (each `1`/`0`),
+`FRONTEND_HARNESS_DOD_BEFORE_PUSH` (before 1.0: `FRONTEND_HARNESS_DOD_BEFORE_COMMIT`, still read), `FRONTEND_HARNESS_PROJECT_DOCS`, `FRONTEND_HARNESS_VERIFY_DOC_CLAIMS` (each `1`/`0`),
 `FRONTEND_HARNESS_DEV_SERVER_URL`, `FRONTEND_HARNESS_TEMP_DIR`.
 
 The session log stays on your machine apart from what the review agent reads, as any agent reads files.

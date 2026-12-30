@@ -304,6 +304,7 @@ for (const [name, command] of [
   const r = repo();
   r.commit('src/a.ts', code(2));
   check('switched off by env', r.bash(PUSH, { env: { FRONTEND_HARNESS_DOD_BEFORE_COMMIT: '0' } }), 'pass');
+  check('switched off by the new env name', r.bash(PUSH, { env: { FRONTEND_HARNESS_DOD_BEFORE_PUSH: '0' } }), 'pass');
   check('an unwritable state directory without a log', r.bash(PUSH, { transcript_path: '', env: { TMPDIR: '/nope', TEMP: '/nope', TMP: '/nope' } }), 'pass');
   check('outside a repository', r.bash(PUSH, { cwd: tmp }), 'pass');
 }

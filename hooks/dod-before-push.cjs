@@ -336,17 +336,12 @@ function unseen(dir, files, verdict) {
   return Object.keys(files).filter((f) => files[f] !== verdict.covered[f] && files[f] !== (tree.get(f) || 'deleted'));
 }
 
-// Either key switches the hook off: `dodBeforeCommit` is its name before 1.0.
-function enabled(hooks) {
-  return hooks.dodBeforePush && hooks.dodBeforeCommit;
-}
-
 function run(payload) {
   const { tool_input: args = {}, session_id: sessionId, transcript_path: transcript, agent_id: agent } = payload;
   if (!sessionId || typeof args.command !== 'string') return;
   const after = payload.hook_event_name === 'PostToolUse';
   const { sends, record } = parse(args.command, payload.cwd || process.cwd());
-  if ((!sends.length && !record) || !enabled(loadConfig().config.hooks)) return;
+  if ((!sends.length && !record) || !loadConfig().config.hooks.dodBeforePush) return;
 
   const file = stateFile(sessionId);
   const state = readSeen(file);
