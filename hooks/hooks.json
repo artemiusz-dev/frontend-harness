@@ -34,7 +34,7 @@
         "hooks": [
           {
             "type": "command",
-            "command": "node \"${CLAUDE_PLUGIN_ROOT}/hooks/dod-before-commit.cjs\""
+            "command": "node \"${CLAUDE_PLUGIN_ROOT}/hooks/dod-before-push.cjs\""
           }
         ]
       }
@@ -58,7 +58,7 @@
         "hooks": [
           {
             "type": "command",
-            "command": "node \"${CLAUDE_PLUGIN_ROOT}/hooks/dod-before-commit.cjs\""
+            "command": "node \"${CLAUDE_PLUGIN_ROOT}/hooks/dod-before-push.cjs\""
           }
         ]
       }

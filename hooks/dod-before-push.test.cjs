@@ -1,12 +1,12 @@
-// Checks for the dod-before-commit hook. Run it directly (or via `npm test`):
+// Checks for the dod-before-push hook. Run it directly (or via `npm test`):
 //
-//   node hooks/dod-before-commit.test.cjs
+//   node hooks/dod-before-push.test.cjs
 const { execFileSync } = require('node:child_process');
 const fs = require('node:fs');
 const os = require('node:os');
 const path = require('node:path');
 
-const HOOK = path.join(__dirname, 'dod-before-commit.cjs');
+const HOOK = path.join(__dirname, 'dod-before-push.cjs');
 const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'dod-hook-'));
 let failed = 0;
 let count = 0;
@@ -304,11 +304,13 @@ for (const [name, command] of [
   const r = repo();
   r.commit('src/a.ts', code(2));
   check('switched off by env', r.bash(PUSH, { env: { FRONTEND_HARNESS_DOD_BEFORE_COMMIT: '0' } }), 'pass');
+  check('switched off by the new env name', r.bash(PUSH, { env: { FRONTEND_HARNESS_DOD_BEFORE_PUSH: '0' } }), 'pass');
   check('an unwritable state directory without a log', r.bash(PUSH, { transcript_path: '', env: { TMPDIR: '/nope', TEMP: '/nope', TMP: '/nope' } }), 'pass');
   check('outside a repository', r.bash(PUSH, { cwd: tmp }), 'pass');
 }
 for (const [name, options] of [
-  ['switched off by config', { config: { dodBeforeCommit: false } }],
+  ['switched off by config', { config: { dodBeforePush: false } }],
+  ['switched off by the key from before 1.0', { config: { dodBeforeCommit: false } }],
   ['no package.json', { pkg: false }],
 ]) {
   const r = repo(options);
@@ -373,4 +375,4 @@ for (const [name, options] of [
 
 fs.rmSync(tmp, { recursive: true, force: true });
 if (failed) process.exit(1);
-console.log('dod-before-commit: all checks passed');
+console.log('dod-before-push: all checks passed');

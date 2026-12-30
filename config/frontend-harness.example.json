@@ -22,7 +22,7 @@
   "hooks": {
     "blockEnvEdit": true,
     "noAiAttribution": false,
-    "dodBeforeCommit": true,
+    "dodBeforePush": true,
     "lintFix": true,
     "projectDocs": true,
     "envFilePatterns": [

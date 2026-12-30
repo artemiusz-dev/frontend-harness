@@ -1,5 +1,5 @@
 // Records the verdict of the Definition-of-Done gate. The command itself is the record: the
-// `dod-before-commit` hook reads it as it is made. Run it as a command of its own:
+// `dod-before-push` hook reads it as it is made. Run it as a command of its own:
 //
 //   node dod-verdict.cjs "Ready to commit"
 const RESULTS = ['Ready to commit', 'Fix suggested but not blocking', 'Fix required'];

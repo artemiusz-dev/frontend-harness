@@ -8,7 +8,7 @@ const { gitSubcommand, toSegments, withoutPrefix } = require('./lib/shell.cjs');
 
 // PreToolUse and PostToolUse (Bash, PowerShell): denies a `git push` or `gh pr create` that carries code until
 // the `dod` gate has run and recorded its verdict. Commits are not held: the gate is for work about to leave
-// the machine. (The file and the `dodBeforeCommit` key keep their names so that existing configs stay valid.)
+// the machine. (Before 1.0 it was `dod-before-commit`; the `dodBeforeCommit` key still works.)
 //
 // The verdict is a command of its own,
 //   node <plugin>/skills/dod/scripts/dod-verdict.cjs "Ready to commit"
@@ -23,8 +23,8 @@ const { gitSubcommand, toSegments, withoutPrefix } = require('./lib/shell.cjs');
 //
 // Silent outside git, without a package.json, for dry runs, deletions and tags, and when only docs or data
 // change. `gh pr merge` and merging on the server are not touched. Any failure lets the command through. Turn
-// it off with `hooks.dodBeforeCommit: false` in .claude/frontend-harness.json or
-// FRONTEND_HARNESS_DOD_BEFORE_COMMIT=0.
+// it off with `hooks.dodBeforePush: false` in .claude/frontend-harness.json or
+// FRONTEND_HARNESS_DOD_BEFORE_PUSH=0.
 
 const CODE = /\.(?:[cm]?[jt]sx?|vue|svelte|astro|css|scss|sass|less|html)$/i;
 
@@ -341,7 +341,7 @@ function run(payload) {
   if (!sessionId || typeof args.command !== 'string') return;
   const after = payload.hook_event_name === 'PostToolUse';
   const { sends, record } = parse(args.command, payload.cwd || process.cwd());
-  if ((!sends.length && !record) || !loadConfig().config.hooks.dodBeforeCommit) return;
+  if ((!sends.length && !record) || !loadConfig().config.hooks.dodBeforePush) return;
 
   const file = stateFile(sessionId);
   const state = readSeen(file);
