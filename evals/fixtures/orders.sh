@@ -42,6 +42,24 @@ export function toolbarButtons(state) {
   return buttons;
 }
 J
+cat > src/orders/actions.mjs <<'J'
+import { fetchOrders } from './api.mjs';
+
+/** What each toolbar button does, by button id. */
+export const actions = {
+  refresh: (state) => fetchOrders({ filters: state.filters }),
+  'new-order': () => location.assign('/orders/new'),
+};
+
+/** Runs a button's action; a failure is shown in the toolbar. */
+export async function runAction(id, state, showError) {
+  try {
+    await actions[id](state);
+  } catch (error) {
+    showError(error.message);
+  }
+}
+J
 cat > src/orders/toolbar.test.mjs <<'J'
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
@@ -59,9 +77,10 @@ if [ "${ORDERS_CLEAN:-}" = 1 ]; then
    quote or line break are quoted.
 2. `src/orders/export.mjs`: `exportOrders(filters)` calls `fetchOrders({ page, filters })` page by page
    until `total` orders are collected, then downloads `orders.csv`. If a page fails, nothing is
-   downloaded and the error is shown in the toolbar.
-3. `src/orders/toolbar.mjs`: add an "Export CSV" button for managers and admins, not for viewers. It
-   passes `state.filters` to `exportOrders`.
+   downloaded and the error is thrown.
+3. `src/orders/toolbar.mjs`: add an "Export CSV" button (`export-csv`) for managers and admins, not for
+   viewers. `src/orders/actions.mjs`: its action is `exportOrders(state.filters)`, so `runAction` shows a
+   failure in the toolbar.
 4. Tests: CSV quoting, two pages collected, filters passed on, a failed page, no button for a viewer.
 
 Verification: `npm test`, then export a filtered list of more than 50 orders in the browser.
