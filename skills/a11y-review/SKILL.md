@@ -1,6 +1,6 @@
 ---
 name: a11y-review
-description: Accessibility audit of a page, flow or component against WCAG 2.2 level AA, in a real browser, with each finding tied to a success criterion and a line of code. Use when the user asks for an accessibility review or audit, "a11y", "WCAG", "is this accessible", "проверь доступность". Reports only. For a quick check of just the changed part of a diff, `dod` already runs `ui-check`.
+description: Accessibility audit of a page, flow or component against WCAG 2.2 level AA, in a real browser, with each finding tied to a success criterion and a line of code. Use when the user asks for an accessibility review or audit, "a11y", "WCAG", "is this accessible", "проверь доступность". Reports only. `dod` covers the changed part of a diff on its own, through `ui-check`.
 ---
 
 # Accessibility review (WCAG 2.2 AA)

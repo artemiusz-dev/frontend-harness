@@ -81,6 +81,10 @@ if [ "${ORDERS_CLEAN:-}" = 1 ]; then
 3. `src/orders/toolbar.mjs`: add an "Export CSV" button (`export-csv`) for managers and admins, not for
    viewers. `src/orders/actions.mjs`: its action is `exportOrders(state.filters)`, so `runAction` shows a
    failure in the toolbar.
+Accessibility: the button is rendered like the others, as a native button whose visible label is its name,
+so it works by keyboard. The toolbar's error message is announced (`role="alert"`), and focus stays on
+the button.
+
 4. Tests: CSV quoting, two pages collected, filters passed on, a failed page, no button for a viewer.
 
 Verification: `npm test`, then export a filtered list of more than 50 orders in the browser.

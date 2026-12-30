@@ -3,6 +3,7 @@
 ## 0.11.0 - 2026-12-30
 
 - New skill `a11y-review`: an accessibility audit of the pages you name against WCAG 2.2 AA, in a real browser. Reports only.
+- Accessibility is part of the gate and of planning: `ui-check` tests changed UI against WCAG 2.2 AA at both `dod` levels, the verdict has an `Accessibility` line, `plan-feature` plans for it and `plan-reviewer` reports a UI plan that ignores it. `templates/CLAUDE.md` asks the same of any plan; add the line to an existing project by hand.
 
 ## 0.10.0 - 2026-12-29
 
