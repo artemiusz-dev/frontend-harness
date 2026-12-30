@@ -54,6 +54,7 @@ sign in with a free account through `/mcp` for more. `init` checks for it.
 | `/frontend-harness:plan-feature` | Gathers the ticket, design, related-repo contracts and existing patterns and drafts a plan, has it reviewed by `plan-review`, and presents it for approval through Plan Mode. Planning only. |
 | `/frontend-harness:plan-review` | Reviews a plan before any code is written. `plan-reviewer` checks it against your request and the code, proven defects are fixed in the plan, and a one-screen brief on top shows what will change, what you need to decide and what is assumed. |
 | `project-docs` (skill) | Keeps `docs/PRODUCT.md`, `docs/DESIGN.md` and `docs/SECURITY.md`: creates them, updates them with the work, and reads them. Every skill and agent above checks work against them. |
+| `/frontend-harness:fix-bug` | Fixes a bug from evidence: one command that fails on it before any theory, the cause stated with `file:line`, a stop after three wrong hypotheses, and a regression test. |
 | `/frontend-harness:init` | Sets the project up (see above). |
 | `frontend-harness:code-reviewer` | Read-only agent: runs your linters and typecheck in check-only mode, checks conventions, then hunts for defects that pass CI (access gates, cache and session lifecycle, fail-open defaults, forms with no persistence path, weak tests). |
 | `frontend-harness:plan-reviewer` | Read-only agent behind `plan-review`: starts without the planning conversation and returns proven defects, decisions for the user and the status of each assumption. |
