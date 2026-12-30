@@ -76,12 +76,18 @@ if [ "${ORDERS_CLEAN:-}" = 1 ]; then
    (`formatDate`), customer, total (`formatCents`), both from `src/lib/format.mjs`. Values with a comma,
    quote or line break are quoted.
 2. `src/orders/export.mjs`: `exportOrders(filters)` calls `fetchOrders({ page, filters })` page by page
-   until `total` orders are collected, then downloads `orders.csv`. If a page fails, nothing is
+   until `total` orders are collected, then downloads `orders.csv`. An empty page before that counts as a failed page. If a page fails, nothing is
    downloaded and the error is thrown.
 3. `src/orders/toolbar.mjs`: add an "Export CSV" button (`export-csv`) for managers and admins, not for
    viewers. `src/orders/actions.mjs`: its action is `exportOrders(state.filters)`, so `runAction` shows a
    failure in the toolbar.
-4. Tests: CSV quoting, two pages collected, filters passed on, a failed page, no button for a viewer.
+Accessibility: the button is rendered like the others, as a native button whose visible label is its name,
+so it works by keyboard. The screen that draws the toolbar is outside this repository: check in the
+browser that focus stays on the button and that the message passed to `showError` is announced, and add
+`role="alert"` there if it is not.
+
+4. Tests: CSV quoting, two pages collected, filters passed on, a failed page, an empty page
+   before `total`, date and total format, a button for a manager and an admin, no button for a viewer.
 
 Verification: `npm test`, then export a filtered list of more than 50 orders in the browser.
 J

@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.11.0 - 2026-12-30
+
+- New skill `a11y-review`: an accessibility audit of the pages you name against WCAG 2.2 AA, in a real browser. Reports only.
+- Accessibility is part of the gate and of planning: `ui-check` tests changed UI against WCAG 2.2 AA at both `dod` levels, the verdict has an `Accessibility` line, `plan-feature` plans for it and `plan-reviewer` reports a UI plan that ignores it. `templates/CLAUDE.md` asks the same of any plan; add the line to an existing project by hand.
+
 ## 0.10.0 - 2026-12-29
 
 - `dod` has two levels and picks one from the diff with `scripts/dod-level.cjs`. A small diff with nothing risky in it gets `short`: the code reviewer, the browser check of changed UI, lint, build and tests. Forms, caching, access checks, storage, dependencies, build config, switched-off tests and large diffs get `full`, which is the gate as before. New config keys: `review.level`, `review.fullPaths`.

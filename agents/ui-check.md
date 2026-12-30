@@ -18,10 +18,11 @@ Prerequisite: the `chrome-devtools-mcp` plugin. If none of its tools are availab
 4. **Use the changed part.** The main path the diff is about, once, for real.
 5. **Narrow screen.** `emulate` with `viewport: 360x740x2,mobile,touch`, then reload, because code that forks on a media query keeps its desktop branch otherwise. Look for sideways scrolling (`document.documentElement.scrollWidth > innerWidth`), cut-off or overlapping text, controls out of reach. Take a screenshot.
 
-At level `short`, stop here and report. At `full`, go on:
+6. **Accessibility (WCAG 2.2 AA), at both levels.** Read `${CLAUDE_PLUGIN_ROOT}/skills/a11y-review/SKILL.md` and apply it to the changed part only. At `short`: its automated pass and the Names, Keyboard, Contrast, Reflow and Forms rows. At `full`: its whole manual table. Report each failure with its criterion number.
 
-6. **Keyboard.** Go through the changed part with `press_key` (`Tab`, `Shift+Tab`, `Enter`, `Space`, `Escape`, arrows for menus and tabs). Everything clickable is reachable in a sensible order, focus is visible, nothing traps it. A dialog takes focus when it opens, closes on `Escape` and gives focus back.
-7. **Accessibility.** `lighthouse_audit` with `mode: snapshot`, and keep only the failures inside the changed part. Then read `take_snapshot`: every control has a name that says what it does, fields have labels, errors are tied to their field, headings are in order. The audit finds a part of the problems; the snapshot is where you find the rest.
+At level `short`, stop here: clean up (step 9) and report. At `full`, go on:
+
+7. **Keyboard.** Go through the changed part with `press_key` (`Tab`, `Shift+Tab`, `Enter`, `Space`, `Escape`, arrows for menus and tabs). Everything clickable is reachable in a sensible order, focus is visible, nothing traps it. A dialog takes focus when it opens, closes on `Escape` and gives focus back.
 8. **Loading, empty and error states**, for every request the changed part makes:
    - loading: `emulate` with `networkConditions: Slow 3G` and reload. The screen says that it is loading and claims nothing false meanwhile (no "0 orders", no empty list).
    - error: reload with an `initScript` in `navigate_page` that makes that one request fail (wrap `window.fetch`, or `XMLHttpRequest` if the project uses axios), or go `Offline` and trigger the request in the page. The user sees that it failed and can try again; no blank screen, no endless spinner.
@@ -47,7 +48,7 @@ UI check: [screens, with URLs] at level [short/full]
 
 Findings, most serious first: `severity | screen and element | what happens | how to repeat it | file:line`
 
-- **High**: the changed part can't be used, or not by keyboard or on a phone; an uncaught error; a failure the user never learns about; the screen states something false.
+- **High**: a WCAG 2.2 A or AA failure that the diff introduces; the changed part can't be used, or not by keyboard or on a phone; an uncaught error; a failure the user never learns about; the screen states something false.
 - **Medium**: usable with difficulty, a missing name or label, a state that is only confusing.
 - **Low**: cosmetic.
 
