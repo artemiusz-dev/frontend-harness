@@ -24,7 +24,7 @@ const { gitSubcommand, toSegments, withoutPrefix } = require('./lib/shell.cjs');
 // Silent outside git, without a package.json, for dry runs, deletions and tags, and when only docs or data
 // change. `gh pr merge` and merging on the server are not touched. Any failure lets the command through. Turn
 // it off with `hooks.dodBeforePush: false` in .claude/frontend-harness.json or
-// FRONTEND_HARNESS_DOD_BEFORE_COMMIT=0.
+// FRONTEND_HARNESS_DOD_BEFORE_PUSH=0.
 
 const CODE = /\.(?:[cm]?[jt]sx?|vue|svelte|astro|css|scss|sass|less|html)$/i;
 
