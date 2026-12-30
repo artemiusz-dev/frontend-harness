@@ -3,6 +3,7 @@
 ## 1.0.0 - 2026-12-30
 
 - First stable release.
+- `ui-check` and `a11y-review`, tried in a real browser on a page with nine planted defects, found all nine. Fixed from that run: the Lighthouse audit no longer asks for an output folder it can't write to, and `ui-check` no longer rates a missing name or label as both High and Medium.
 - The `dod-before-commit` hook is now `dod-before-push`, which is what it does. Turn it off with `hooks.dodBeforePush`. The environment variable is now `FRONTEND_HARNESS_DOD_BEFORE_PUSH`. The old names, `hooks.dodBeforeCommit` and `FRONTEND_HARNESS_DOD_BEFORE_COMMIT`, still work.
 - **Removed:** the `review.engine` config key, ignored since 0.5.0. A config that still has it runs as before; an editor using the schema will mark the key.
 

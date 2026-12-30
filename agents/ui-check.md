@@ -18,7 +18,7 @@ Prerequisite: the `chrome-devtools-mcp` plugin. If none of its tools are availab
 4. **Use the changed part.** The main path the diff is about, once, for real.
 5. **Narrow screen.** `emulate` with `viewport: 360x740x2,mobile,touch`, then reload, because code that forks on a media query keeps its desktop branch otherwise. Look for sideways scrolling (`document.documentElement.scrollWidth > innerWidth`), cut-off or overlapping text, controls out of reach. Take a screenshot.
 
-6. **Accessibility (WCAG 2.2 AA), at both levels.** Read `${CLAUDE_PLUGIN_ROOT}/skills/a11y-review/SKILL.md` and apply it to the changed part only. At `short`: its automated pass and the Names, Keyboard, Contrast, Reflow and Forms rows. At `full`: its whole manual table. Report each failure with its criterion number.
+6. **Accessibility (WCAG 2.2 AA), at both levels.** Read `${CLAUDE_PLUGIN_ROOT}/skills/a11y-review/SKILL.md` and apply it to the changed part only. At `short`: its automated pass and the Names, Keyboard, Contrast, Reflow and Forms rows. At `full`: its whole manual table. Report each failure with its criterion number. If you run `lighthouse_audit`, don't pass `outputDirPath`: the browser server refuses folders outside its workspace.
 
 At level `short`, stop here: clean up (step 9) and report. At `full`, go on:
 
@@ -49,7 +49,7 @@ UI check: [screens, with URLs] at level [short/full]
 Findings, most serious first: `severity | screen and element | what happens | how to repeat it | file:line`
 
 - **High**: a WCAG 2.2 A or AA failure that the diff introduces; the changed part can't be used, or not by keyboard or on a phone; an uncaught error; a failure the user never learns about; the screen states something false.
-- **Medium**: usable with difficulty, a missing name or label, a state that is only confusing.
+- **Medium**: usable with difficulty without failing a WCAG criterion, a state that is only confusing.
 - **Low**: cosmetic.
 
 Recommendation: [No problems found / Fix high-severity items first / Could not check: why]

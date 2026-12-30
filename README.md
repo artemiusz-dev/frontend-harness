@@ -59,7 +59,7 @@ sign in with a free account through `/mcp` for more. `init` checks for it.
 | `frontend-harness:plan-reviewer` | Read-only agent behind `plan-review`: starts without the planning conversation and returns proven defects, decisions for the user and the status of each assumption. |
 | `frontend-harness:session-reviewer` | Read-only agent behind step 6 of `dod`: compares the approved plan with the diff and a digest of the local session log, and returns private data copied into the diff, departures you did not agree to, unfinished steps, assumptions and claims without evidence. |
 | `frontend-harness:figma-implementer` | Builds a component from a Figma frame using your design tokens and component library. Needs the `figma` plugin. |
-| `frontend-harness:ui-check` | Opens the changed screen in a browser: console and network errors, narrow screen, and at the full level keyboard, accessibility and the loading, empty and error states. No design needed. Needs the `chrome-devtools-mcp` plugin. |
+| `frontend-harness:ui-check` | Opens the changed screen in a browser: console and network errors, narrow screen, accessibility (WCAG 2.2 AA), and at the full level keyboard and the loading, empty and error states. No design needed. Needs the `chrome-devtools-mcp` plugin. |
 | `frontend-harness:design-qa` | Compares the rendered component to the frame with measurements. Needs the `figma` and `chrome-devtools-mcp` plugins. |
 
 ### Project docs
