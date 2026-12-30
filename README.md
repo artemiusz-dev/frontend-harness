@@ -181,3 +181,7 @@ claude plugin eval . --scaffold --ablation none --allow-tools Bash --max-cost-us
 ```
 
 Commit format and the release flow are in [CONTRIBUTING.md](CONTRIBUTING.md).
+
+## Credits
+
+The method behind `fix-bug` comes from [waza](https://github.com/tw93/waza) and [mattpocock/skills](https://github.com/mattpocock/skills), both MIT. See [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md).
