@@ -82,8 +82,9 @@ if [ "${ORDERS_CLEAN:-}" = 1 ]; then
    viewers. `src/orders/actions.mjs`: its action is `exportOrders(state.filters)`, so `runAction` shows a
    failure in the toolbar.
 Accessibility: the button is rendered like the others, as a native button whose visible label is its name,
-so it works by keyboard. The toolbar's error message is announced (`role="alert"`), and focus stays on
-the button.
+so it works by keyboard. The screen that draws the toolbar is outside this repository: check in the
+browser that focus stays on the button and that the message passed to `showError` is announced, and add
+`role="alert"` there if it is not.
 
 4. Tests: CSV quoting, two pages collected, filters passed on, a failed page, no button for a viewer.
 
