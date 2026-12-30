@@ -7,6 +7,9 @@ true: a rule the code doesn't follow is worse than no rule. A `<!-- fill in -->`
 
 - **Reuse before building.** Search for a component, hook or utility that already covers it, the UI kit included.
   Don't hand-roll a primitive (button, input, select, dialog) the component library ships.
+- **Check the library before guessing.** When a library component behaves unexpectedly, read its current
+  documentation (Context7) or source before working around it; no raw-HTML fallback or `!important` override of its
+  internals without asking.
 - **Accessible by default.** Every control has an accessible name, works by keyboard and shows its error through
   the field's own error mechanism.
 - **Values come from design tokens.** Colours, spacing, radii and type sizes are not literals; inline styles are

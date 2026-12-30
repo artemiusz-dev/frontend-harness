@@ -31,6 +31,7 @@ const RISKY_PATHS = [
   ['API client or middleware', /(?:^|[/._-])(?:interceptors?|middleware|api[/_-]?client|http[/_-]?client|axios|api\/http)(?=[/._-]|$)/i],
   // The request layer by its usual homes: an `api/` folder, `api.ts`, `services/`.
   ['API layer', /(?:^|\/)(?:api|services?)(?:\/|\.[cm]?[jt]s$)|[.-](?:api|service)\.[cm]?[jt]s$/i],
+  ['security rules', /(?:^|\/)SECURITY\.md$/i],
   ['gate settings', /(?:^|\/)\.claude\/frontend-harness(?:\.local)?\.json$/],
   ['payment', /(?:^|[/._-])(?:payments?|billing|checkout)(?=[/._-]|$)/i],
   ['dependencies', /(?:^|\/)(?:package\.json|package-lock\.json|npm-shrinkwrap\.json|pnpm-lock\.yaml|pnpm-workspace\.yaml|yarn\.lock|bun\.lockb?)$/],
@@ -101,6 +102,7 @@ function judge(files, review) {
   for (const [name, f] of files) {
     const isTest = TEST.test(name);
     if (isTest && f.deleted) reasons.push(`deleted test: ${name}`);
+    if (name === review.securityDoc) reasons.push(`security rules: ${name}`);
     if (!isTest) for (const [why, pattern] of RISKY_PATHS) if (pattern.test(name) || pattern.test(splitCase(name))) reasons.push(`${why}: ${name}`);
     for (const [why, pattern] of own) if (pattern.test(name)) reasons.push(`${why}: ${name}`);
     if (NOT_SOURCE.test(name)) continue;
@@ -142,7 +144,7 @@ function main(argv) {
   try {
     const { config, warnings } = loadConfig(configDir(process.cwd()));
     // A config that can't be read may have held `fullPaths` or `level`.
-    result = judge(readScope(process.cwd(), base), config.review);
+    result = judge(readScope(process.cwd(), base), { ...config.review, securityDoc: config.paths?.securityDoc });
     if (warnings.length) {
       result.level = 'full';
       result.fixed = false;

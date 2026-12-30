@@ -21,6 +21,12 @@ Read the ones the task touches before you plan, write or review, and follow them
 `<!-- fill in -->` mark is an open question, not a rule. If the request contradicts a doc, say so and ask which
 holds; then change the code or the doc, not neither.
 
+## Older conventions doc
+
+While `.claude/docs/component-conventions.md` (or `paths.conventionsDoc`) exists, its rules hold as part of the design
+doc. To move them, add them to `DESIGN.md`; if it already existed, show what you will add and ask first. Then ask
+before deleting the old file.
+
 ## Current specs and best practices: Context7
 
 The plugin depends on the `context7` plugin. Whenever you write or refresh a rule about a library, framework or tool in
@@ -50,13 +56,12 @@ Then ask the user the product questions, and the choices the stack leaves open, 
 in. What they don't know stays `fill in`.
 
 **Existing project:** fill the docs from the code, the README, `CLAUDE.md` and existing docs, and add a matching
-preset only as far as the code follows it. Write only what you can point to. Where the code goes against a best
+preset only as far as the code follows it. The templates carry rules of their own: check each against the code, and
+drop it or raise it with the user where the code goes against it; a `SECURITY.md` rule is always raised, never dropped
+silently. Write only what you can point to. Where the code goes against a best
 practice that matters (above all in security), don't write it down as a rule and don't silently write the practice
 either: tell the user and ask. Intent the code can't show (users, trade-offs, non-goals, accepted risks) you ask
 about, never invent.
-
-**Older harness setup:** if `.claude/docs/component-conventions.md` (or `paths.conventionsDoc`) exists, move its
-rules into `DESIGN.md`, then ask before deleting it.
 
 The docs grow from there: as work reaches an area they don't cover yet, add what the code and the user's answers
 settle about it.
@@ -79,6 +84,10 @@ changed in a doc.
 
 ## When reviewing
 
-Report a deviation with the file and line, and quote the rule it breaks. A deviation the surrounding code also makes
-is an existing pattern: mention it, don't present it as a defect of this change. A change that breaks a rule in
-`SECURITY.md` is blocking. A doc sentence the change has made false is blocking until the doc or the code is fixed.
+Report a deviation with the file and line, and quote the rule it breaks. A change that breaks a rule in
+`SECURITY.md` is blocking, even where older code does the same. For the other two docs, a deviation the surrounding
+code also makes is an existing pattern: mention it, don't present it as a defect of this change. A doc sentence the
+change has made false is blocking until the doc or the code is fixed.
+
+Removing or relaxing a rule in `SECURITY.md` takes the user's explicit yes, whatever the reason. Never edit a rule to
+make a finding go away.

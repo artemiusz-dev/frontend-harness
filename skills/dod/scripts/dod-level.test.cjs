@@ -127,6 +127,8 @@ out = given({ 'src/price.ts': 'window.scroll(0, 0); const payroll = 1; el.scroll
 check('scroll and payroll are not roles', isShort(out), out);
 out = given({ 'src/price.test.ts': '// nothing left\n' });
 check('removed test cases are full', isFull(out, 'removed test cases'), out);
+out = given({ 'docs/SECURITY.md': '# Security\n' });
+check('a change to the security rules is full', isFull(out, 'security rules'), out);
 
 const CONFIG = '.claude/frontend-harness.json';
 const small = { 'src/price.ts': 'export const price = 2;\n' };

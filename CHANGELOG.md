@@ -8,7 +8,8 @@
   `paths.designDoc`, `paths.securityDoc`, `hooks.projectDocs`.
 - The plugin now depends on the `context7` plugin from `claude-plugins-official`, used to write and refresh the project
   docs from current library documentation. A copy loaded with `--plugin-dir` or synced to claude.ai needs `context7`
-  installed or enabled by hand.
+  installed or enabled by hand, and so does Claude Code older than 2.1.319 on update; without it the plugin does not load.
+- A change to `SECURITY.md` makes `dod` run at `full`, and removing or relaxing a security rule needs your yes.
 - New SessionStart hook `project-docs`: names the docs that exist and the missing ones.
 - **Removed:** the `component-conventions` skill and the `.claude/docs/component-conventions.md` doc. Its principles
   and stack presets are now part of `DESIGN.md`. Run `/frontend-harness:init` to move an existing conventions doc.

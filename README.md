@@ -38,7 +38,9 @@ hooks to run everywhere.
 The plugin depends on [`context7`](https://github.com/anthropics/claude-plugins-official/tree/main/external_plugins/context7)
 from the official marketplace, which Claude Code installs with it; the project docs take current library specs from
 there. Without it the plugin does not load. With `--plugin-dir`, or a copy synced to claude.ai, install or enable
-`context7` yourself. Anonymous use is rate limited: sign in to Context7 or set `CONTEXT7_API_KEY` for more.
+`context7` yourself. Anonymous use is rate limited: sign in with a free account through `/mcp` for more.
+Claude Code older than 2.1.319 does not add the dependency on update: install `context7` by hand, or the whole plugin,
+safety hooks included, does not load.
 
 ## What's inside
 
@@ -67,7 +69,7 @@ there. Without it the plugin does not load. With `--plugin-dir`, or a copy synce
 `init` creates them: in a new project with best practices for its stack, in an existing one from the code, and in both
 with your answers to a few questions. From then on they are updated in the same change as the work:
 plans list the doc changes, the reviewers check the diff against them, and `dod` blocks a change that breaks a security
-rule or leaves a doc false. Move them with `paths.productDoc`, `designDoc` and `securityDoc`. GitHub shows
+rule or leaves a doc false. A push that changes only docs is not held by the hook. Move them with `paths.productDoc`, `designDoc` and `securityDoc`. GitHub shows
 `docs/SECURITY.md` as the repository's security policy unless there is one at the root or in `.github/`.
 
 Coming from 0.10 or earlier: run `/frontend-harness:init` to move `.claude/docs/component-conventions.md` into
@@ -77,7 +79,7 @@ Coming from 0.10 or earlier: run `/frontend-harness:init` to move `.claude/docs/
 
 `dod` runs `skills/dod/scripts/dod-level.cjs`, which reads the diff. `short` is the code reviewer, the browser check of changed UI, lint, build and tests. `full` adds the semantic review, the session review, the security reminder and the rest of the checklist.
 
-A diff is `short` when it changes at most 50 lines in at most 4 code files (tests not counted) and touches none of: forms, caching, authentication or permissions, browser storage, raw HTML, an API client or middleware, payments, dependencies, build or CI config, a switched-off or deleted test. `review.level` fixes the level, `review.fullPaths` adds paths that always need `full`, and "short dod" or "full dod" in your message decides for one run.
+A diff is `short` when it changes at most 50 lines in at most 4 code files (tests not counted) and touches none of: forms, caching, authentication or permissions, browser storage, raw HTML, an API client or middleware, payments, `SECURITY.md`, dependencies, build or CI config, a switched-off or deleted test. `review.level` fixes the level, `review.fullPaths` adds paths that always need `full`, and "short dod" or "full dod" in your message decides for one run.
 
 ### Hooks
 
@@ -86,7 +88,7 @@ A diff is `short` when it changes at most 50 lines in at most 4 code files (test
 | `block-env-edit` | on | Denies Edit/Write on real `.env` files (not `.env.example`, `.env.sample` or `.env.template`). Bash redirects such as `echo x > .env` are **not** covered. |
 | `lint-fix` | on | After an edit, runs `eslint --fix` (JS/TS) or `stylelint --fix` (CSS/SCSS) using the project's own installed linter and the nearest config, up to the repository root. Silent when there is no `package.json`, no linter config, or no linter installed. |
 | `dod-before-commit` | on | Despite the name, holds `git push` and `gh pr create`, not commits: code cannot leave the machine until `dod` has run and recorded its verdict (`dod-verdict.cjs`, "Ready to commit" or "Fix suggested but not blocking"). Reviewed code can be committed and split freely; code the verdict did not see needs a new one. To skip it, order it yourself in a short sentence ("push without dod"). Ignores dry runs, deletions, tags, docs or data only, `gh pr merge`, and projects without a `package.json`; a PR opened through `gh api` is not checked, though the push before it is. If the session log can't be read, a push with no verdict is only stopped once. Turn it off with `hooks.dodBeforeCommit`. |
-| `project-docs` | on | At session start, names the project docs that exist and the missing ones. Paths only. Silent without `package.json`, or with neither a harness config nor any of the docs. |
+| `project-docs` | on | At session start, names the project docs that exist and the missing ones. Paths only. Silent without `package.json`, or with neither a harness config, any of the docs nor an older conventions doc. |
 | `verify-doc-claims` | **off** | Recounts figures a doc states about itself (open entries in an index table) after an edit to the doc or a file it counts, and exits 2 if one is stale. Counts only; configure the rows in `hooks.verifyDocClaims`. |
 | `no-ai-attribution` | **off** | Denies `git commit`, `gh pr create` and similar when the text carries a `Co-Authored-By` trailer naming an AI, a "Generated with" or "Generated by" Claude Code footer, a `Claude-Session` trailer, a link to a claude.ai session, project or shared page, or the robot emoji. Enable it with `hooks.noAiAttribution`. |
 

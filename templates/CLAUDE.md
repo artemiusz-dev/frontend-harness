@@ -102,6 +102,6 @@ agents over overlapping paths. Details: `.claude/docs/subagent-delegation.md`.
 - Figma-sourced UI goes through `frontend-harness:figma-implementer`, then
   `frontend-harness:design-qa`. If they don't get their Figma tools, that is the same stop.
 - Resolve discrepancies (design vs code, design vs project conventions, unclear control semantics)
-  with the user via `AskUserQuestion`, and save the answer to memory.
+  with the user via `AskUserQuestion`, and record the answer in `docs/DESIGN.md`.
 - In the report, keep "behaviour verified" separate from "design matched against frames", and list
   each frame with what was implemented from it; name any frame not implemented.

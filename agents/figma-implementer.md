@@ -11,7 +11,7 @@ Prerequisite: the `figma` plugin. If none of the Figma tools above are available
 
 ## Learn the project first
 
-Read the project's `CLAUDE.md` and `.claude/frontend-harness.json` (and `.local.json`) if present. Read `docs/DESIGN.md` and `docs/PRODUCT.md` (or `paths.designDoc`, `paths.productDoc`) too, and follow them. They say which framework and component library the project uses, and `design.tokenSources` lists where design tokens live (stylesheet variables, a utility-CSS theme, the component library's theme), in lookup order. If you can't tell where tokens live, find out by searching the repo, or ask.
+Read the project's `CLAUDE.md` and `.claude/frontend-harness.json` (and `.local.json`) if present. Read `docs/DESIGN.md`, `docs/PRODUCT.md` and `docs/SECURITY.md` (or `paths.designDoc`, `productDoc`, `securityDoc`) too, and follow them, along with an older `.claude/docs/component-conventions.md` if it still exists. They say which framework and component library the project uses, and `design.tokenSources` lists where design tokens live (stylesheet variables, a utility-CSS theme, the component library's theme), in lookup order. If you can't tell where tokens live, find out by searching the repo, or ask.
 
 ## Workflow — follow this order
 
